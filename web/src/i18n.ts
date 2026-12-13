@@ -237,6 +237,10 @@ export const T = isSpanish
       cashNoEnvelopeBody: 'Los gastos en efectivo solo pueden descontar de un sobre creado para este mes. Crea el sobre ahora o cambia el pago a Tarjeta.',
       cashCreateEnvelopeAndSave: 'Crear sobre y guardar',
       cashSwitchToCard: 'Cambiar a Tarjeta',
+      listTitleHeader: 'Título en listas',
+      listTitleHint: 'Elige si en Movimientos, Fijos y Previsión prefieres ver primero la categoría o la descripción.',
+      listTitleCategory: 'Categoría',
+      listTitleDescription: 'Descripción',
     }
   : {
       navHome: 'Month',
@@ -412,4 +416,8 @@ export const T = isSpanish
       cashNoEnvelopeBody: 'Cash expenses can only discount from an existing envelope for this month. Create the envelope now or switch to Card.',
       cashCreateEnvelopeAndSave: 'Create envelope & save',
       cashSwitchToCard: 'Switch to Card',
+      listTitleHeader: 'List item title',
+      listTitleHint: 'Choose whether Moves, Fixed and Forecast show category or description first.',
+      listTitleCategory: 'Category',
+      listTitleDescription: 'Description',
     };

@@ -43,6 +43,11 @@ class NotificationPrefs(context: Context) {
         get() = prefs.getString(KEY_LAST_BUDGET_REMINDER, null)
         set(value) = prefs.edit().putString(KEY_LAST_BUDGET_REMINDER, value).apply()
 
+    /** Whether list rows (Movements, Fixed, Forecast) show the description as the primary title. */
+    var preferDescriptionTitle: Boolean
+        get() = prefs.getBoolean(KEY_PREFER_DESC_TITLE, false)
+        set(value) = prefs.edit().putBoolean(KEY_PREFER_DESC_TITLE, value).apply()
+
     private companion object {
         const val KEY_WEEKLY_ENABLED = "weekly_reminder_enabled"
         const val KEY_MONTHLY_ENABLED = "monthly_summary_enabled"
@@ -51,5 +56,6 @@ class NotificationPrefs(context: Context) {
         const val KEY_BIOMETRIC_LOCK = "biometric_lock_enabled"
         const val KEY_BUDGET_REMINDER = "budget_reminder_enabled"
         const val KEY_LAST_BUDGET_REMINDER = "last_budget_reminder_sent_key"
+        const val KEY_PREFER_DESC_TITLE = "prefer_description_title"
     }
 }

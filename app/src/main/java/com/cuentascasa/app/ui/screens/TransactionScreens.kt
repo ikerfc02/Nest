@@ -217,6 +217,7 @@ fun TransactionsScreen(viewModel: MainViewModel, onAdd: () -> Unit, onEdit: (Lon
 
             val cards by viewModel.cards.collectAsStateWithLifecycle()
             val recurringRules by viewModel.recurringRules.collectAsStateWithLifecycle()
+            val preferDescTitle by viewModel.preferDescriptionTitle.collectAsStateWithLifecycle()
             val estimatedRules = remember(recurringRules, month) {
                 recurringRules.filter { it.active && (it.isEstimated || it.nextDate == null) && it.isMonthActive(month.monthValue) }
             }
@@ -252,7 +253,7 @@ fun TransactionsScreen(viewModel: MainViewModel, onAdd: () -> Unit, onEdit: (Lon
                 val cardMap = remember(cards) { cards.associateBy { it.id } }
                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(filtered, key = { it.id }) { tx ->
-                        TransactionRow(tx, catMap[tx.categoryId], cardMap[tx.cardId], onClick = { onEdit(tx.id) })
+                        TransactionRow(tx, catMap[tx.categoryId], cardMap[tx.cardId], preferDescTitle, onClick = { onEdit(tx.id) })
                     }
                     item { Box(Modifier.padding(44.dp)) }
                 }
@@ -330,6 +331,7 @@ private fun TransactionRow(
     transaction: TransactionEntity,
     category: CategoryEntity?,
     card: CardAccount?,
+    preferDescriptionTitle: Boolean,
     onClick: () -> Unit,
 ) {
     Card(
@@ -344,10 +346,14 @@ private fun TransactionRow(
         ) {
             DateStamp(transaction.localDate)
             Column(Modifier.weight(1f)) {
+                val catLabel = category?.let { categoryLabel(it) } ?: ""
+                val useDesc = preferDescriptionTitle && transaction.note.isNotBlank()
+                val primaryTitle = if (useDesc) transaction.note else catLabel
+                val secondaryText = if (useDesc) catLabel else transaction.note
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CategoryDot(category)
                     Text(
-                        category?.let { categoryLabel(it) } ?: "",
+                        primaryTitle,
                         Modifier.padding(start = 8.dp), fontWeight = FontWeight.Bold, maxLines = 1,
                     )
                     if (!transaction.receiptPath.isNullOrBlank()) {
@@ -359,7 +365,7 @@ private fun TransactionRow(
                 } else {
                     "💳 ${card?.name ?: stringResource(R.string.payment_card)}"
                 }
-                val subtitle = if (transaction.note.isNotBlank()) "${transaction.note} · $methodLabel" else methodLabel
+                val subtitle = if (secondaryText.isNotBlank()) "$secondaryText · $methodLabel" else methodLabel
                 Text(subtitle, color = AppColors.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
             }
             Text(

@@ -284,4 +284,8 @@
     <string name="cash_no_envelope_body">Los gastos en efectivo solo pueden descontar de un sobre creado para este mes. Crea el sobre ahora o cambia el pago a Tarjeta.</string>
     <string name="cash_create_envelope_and_save">Crear sobre y guardar</string>
     <string name="cash_switch_to_card">Cambiar a Tarjeta</string>
+    <string name="settings_list_title_header">Título en listas</string>
+    <string name="settings_list_title_hint">Elige si en Movimientos, Fijos y Previsión prefieres ver primero la categoría o la descripción.</string>
+    <string name="settings_title_category">Categoría</string>
+    <string name="settings_title_description">Descripción</string>
 </resources>

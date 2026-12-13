@@ -55,6 +55,7 @@ import java.time.format.TextStyle
 fun RecurringScreen(viewModel: MainViewModel, onAdd: () -> Unit, onEdit: (Long) -> Unit) {
     val rules by viewModel.recurringRules.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val preferDescTitle by viewModel.preferDescriptionTitle.collectAsStateWithLifecycle()
     val catMap = remember(categories) { categories.associateBy { it.id } }
 
     Box(Modifier.fillMaxSize()) {
@@ -82,9 +83,14 @@ fun RecurringScreen(viewModel: MainViewModel, onAdd: () -> Unit, onEdit: (Long) 
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         CategoryDot(cat)
+                                        val catLabel = cat?.let { categoryLabel(it) } ?: ""
+                                        val parts = if (preferDescTitle && rule.note.isNotBlank()) {
+                                            listOf(rule.note, catLabel)
+                                        } else {
+                                            listOf(catLabel, rule.note)
+                                        }
                                         Text(
-                                            listOf(cat?.let { categoryLabel(it) } ?: "", rule.note)
-                                                .filter { it.isNotBlank() }.joinToString(" · "),
+                                            parts.filter { it.isNotBlank() }.joinToString(" · "),
                                             Modifier.padding(start = 8.dp), fontWeight = FontWeight.Bold, maxLines = 2,
                                         )
                                     }

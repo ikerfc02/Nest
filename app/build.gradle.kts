@@ -15,8 +15,8 @@ android {
         // Android 8.0 (API 26): ~95% of active devices, and includes java.time natively.
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.2.6"
+        versionCode = 9
+        versionName = "0.2.7"
     }
 
     buildTypes {

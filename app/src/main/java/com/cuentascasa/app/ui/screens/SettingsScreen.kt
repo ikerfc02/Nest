@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,6 +84,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit = {}) {
     val householdId by viewModel.householdId.collectAsStateWithLifecycle()
     val authError by viewModel.authError.collectAsStateWithLifecycle()
     val importFeedback by viewModel.importFeedback.collectAsStateWithLifecycle()
+    val preferDescriptionTitle by viewModel.preferDescriptionTitle.collectAsStateWithLifecycle()
     val prefs = remember { NotificationPrefs(context) }
     val scope = rememberCoroutineScope()
     val (_, currentVersionName) = remember { AppUpdater.currentVersion(context) }
@@ -416,6 +418,22 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit = {}) {
                 prefs.biometricLockEnabled = enable
             },
         )
+
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(R.string.settings_list_title_header), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+        Text(stringResource(R.string.settings_list_title_hint), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !preferDescriptionTitle,
+                onClick = { viewModel.setPreferDescriptionTitle(false) },
+                label = { Text(stringResource(R.string.settings_title_category)) },
+            )
+            FilterChip(
+                selected = preferDescriptionTitle,
+                onClick = { viewModel.setPreferDescriptionTitle(true) },
+                label = { Text(stringResource(R.string.settings_title_description)) },
+            )
+        }
 
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.settings_backup), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)

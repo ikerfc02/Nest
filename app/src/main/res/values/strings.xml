@@ -284,4 +284,8 @@
     <string name="cash_no_envelope_body">Cash expenses can only discount from an existing envelope for this month. Create the envelope now or switch to Card.</string>
     <string name="cash_create_envelope_and_save">Create envelope &amp; save</string>
     <string name="cash_switch_to_card">Switch to Card</string>
+    <string name="settings_list_title_header">List item title</string>
+    <string name="settings_list_title_hint">Choose whether Moves, Fixed and Forecast show category or description first.</string>
+    <string name="settings_title_category">Category</string>
+    <string name="settings_title_description">Description</string>
 </resources>

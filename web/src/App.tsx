@@ -70,6 +70,9 @@ export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() =>
     localStorage.getItem('nest_web_theme') === 'light' ? 'light' : 'dark',
   );
+  const [preferDescTitle, setPreferDescTitle] = useState<boolean>(() =>
+    localStorage.getItem('nest_web_title_mode') === 'description',
+  );
   const [user, setUser] = useState<User | null>(null);
   const [householdId, setHouseholdId] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
@@ -82,6 +85,10 @@ export function App() {
   const todayYm = epochDayYearMonth(today);
   const [selYear, setSelYear] = useState(todayYm.year);
   const [selMonth, setSelMonth] = useState(todayYm.month);
+
+  useEffect(() => {
+    localStorage.setItem('nest_web_title_mode', preferDescTitle ? 'description' : 'category');
+  }, [preferDescTitle]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -201,6 +208,7 @@ export function App() {
             catMap={catMap}
             selYear={selYear}
             selMonth={selMonth}
+            preferDescTitle={preferDescTitle}
             onChangeMonth={(d) => {
               const s = shiftYearMonth(selYear, selMonth, d);
               setSelYear(s.year);
@@ -210,13 +218,14 @@ export function App() {
             showToast={showToast}
           />
         )}
-        {tab === 'fixed' && <FixedView data={data} catMap={catMap} updateData={updateData} />}
+        {tab === 'fixed' && <FixedView data={data} catMap={catMap} preferDescTitle={preferDescTitle} updateData={updateData} />}
         {tab === 'forecast' && (
           <ForecastView
             data={data}
             catMap={catMap}
             selYear={selYear}
             selMonth={selMonth}
+            preferDescTitle={preferDescTitle}
             onChangeMonth={(d) => {
               const s = shiftYearMonth(selYear, selMonth, d);
               setSelYear(s.year);
@@ -233,6 +242,8 @@ export function App() {
             householdId={householdId}
             theme={theme}
             onChangeTheme={setTheme}
+            preferDescTitle={preferDescTitle}
+            onChangePreferDescTitle={setPreferDescTitle}
             updateData={updateData}
             showToast={showToast}
           />
@@ -892,6 +903,7 @@ function MovesView({
   catMap,
   selYear,
   selMonth,
+  preferDescTitle,
   onChangeMonth,
   updateData,
   showToast,
@@ -900,6 +912,7 @@ function MovesView({
   catMap: Map<number, CategoryItem>;
   selYear: number;
   selMonth: number;
+  preferDescTitle: boolean;
   onChangeMonth: (d: number) => void;
   updateData: (fn: (d: NestData) => NestData) => void;
   showToast: (m: string) => void;
@@ -1030,18 +1043,24 @@ function MovesView({
                     <div style={{ fontSize: 10, color: 'var(--muted)' }}>{monthLabel(ym.year, ym.month, 'short').toUpperCase()}</div>
                   </div>
                   <div style={{ minWidth: 0 }}>
-                    <div className="row-gap">
-                      <span style={{ width: 9, height: 9, borderRadius: '50%', background: cat ? colorHexToCss(cat.colorHex) : 'var(--muted)', flexShrink: 0 }} />
-                      <strong style={{ fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cat ? categoryLabel(cat) : ''}</strong>
-                    </div>
                     {(() => {
+                      const catName = cat ? categoryLabel(cat) : '';
+                      const useDesc = preferDescTitle && t.note.trim().length > 0;
+                      const primaryTitle = useDesc ? t.note : catName;
+                      const secondaryText = useDesc ? catName : t.note;
                       const method = t.paymentMethod ?? 'CARD';
                       const card = data.cards.find((c) => c.id === t.cardId);
                       const badge = method === 'CASH' ? `💵 ${T.cash}` : `💳 ${card?.name ?? T.bankCard}`;
                       return (
-                        <div style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {t.note ? `${t.note} · ${badge}` : badge}
-                        </div>
+                        <>
+                          <div className="row-gap">
+                            <span style={{ width: 9, height: 9, borderRadius: '50%', background: cat ? colorHexToCss(cat.colorHex) : 'var(--muted)', flexShrink: 0 }} />
+                            <strong style={{ fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{primaryTitle}</strong>
+                          </div>
+                          <div style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {secondaryText ? `${secondaryText} · ${badge}` : badge}
+                          </div>
+                        </>
                       );
                     })()}
                   </div>
@@ -1084,10 +1103,12 @@ function MovesView({
 function FixedView({
   data,
   catMap,
+  preferDescTitle,
   updateData,
 }: {
   data: NestData;
   catMap: Map<number, CategoryItem>;
+  preferDescTitle: boolean;
   updateData: (fn: (d: NestData) => NestData) => void;
 }) {
   const [editing, setEditing] = useState<RecurringItem | 'new' | null>(null);
@@ -1106,7 +1127,13 @@ function FixedView({
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div className="row-gap">
                     <span style={{ width: 9, height: 9, borderRadius: '50%', background: cat ? colorHexToCss(cat.colorHex) : 'var(--muted)' }} />
-                    <strong style={{ fontSize: 14 }}>{[cat ? categoryLabel(cat) : '', r.note].filter(Boolean).join(' · ')}</strong>
+                    <strong style={{ fontSize: 14 }}>
+                      {(() => {
+                        const catName = cat ? categoryLabel(cat) : '';
+                        const parts = preferDescTitle && r.note.trim() ? [r.note, catName] : [catName, r.note];
+                        return parts.filter(Boolean).join(' · ');
+                      })()}
+                    </strong>
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                     {frequencyLabel(r.frequency)} · {r.nextDate != null && !r.isEstimated ? T.next(formatDateShort(r.nextDate)) : T.estimatedBadge}
@@ -1336,6 +1363,7 @@ function ForecastView({
   catMap,
   selYear,
   selMonth,
+  preferDescTitle,
   onChangeMonth,
   updateData,
 }: {
@@ -1343,6 +1371,7 @@ function ForecastView({
   catMap: Map<number, CategoryItem>;
   selYear: number;
   selMonth: number;
+  preferDescTitle: boolean;
   onChangeMonth: (d: number) => void;
   updateData: (fn: (d: NestData) => NestData) => void;
 }) {
@@ -1420,10 +1449,18 @@ function ForecastView({
               <div key={p.id} className="card stack" style={{ gap: 8 }}>
                 <div className="row-between">
                   <div>
-                    <div style={{ fontWeight: 800, fontSize: 15 }}>{p.title}</div>
-                    <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                      {(cat ? categoryLabel(cat) : '')} · {p.plannedDate != null ? formatDateShort(p.plannedDate) : T.noDate} · {method}
-                    </div>
+                    {(() => {
+                      const catName = cat ? categoryLabel(cat) : '';
+                      const titleText = preferDescTitle || !catName ? p.title : catName;
+                      const subFirst = preferDescTitle || !catName ? catName : p.title;
+                      const subParts = [subFirst, p.plannedDate != null ? formatDateShort(p.plannedDate) : T.noDate, method].filter(Boolean);
+                      return (
+                        <>
+                          <div style={{ fontWeight: 800, fontSize: 15 }}>{titleText}</div>
+                          <div style={{ fontSize: 12, color: 'var(--muted)' }}>{subParts.join(' · ')}</div>
+                        </>
+                      );
+                    })()}
                   </div>
                   <strong style={{ fontSize: 16, color: 'var(--mustard)' }}>{formatMoney(p.estimatedCents)}</strong>
                 </div>
@@ -1524,6 +1561,8 @@ function SettingsView({
   householdId,
   theme,
   onChangeTheme,
+  preferDescTitle,
+  onChangePreferDescTitle,
   updateData,
   showToast,
 }: {
@@ -1532,6 +1571,8 @@ function SettingsView({
   householdId: string | null;
   theme: ThemeMode;
   onChangeTheme: (t: ThemeMode) => void;
+  preferDescTitle: boolean;
+  onChangePreferDescTitle: (v: boolean) => void;
   updateData: (fn: (d: NestData) => NestData) => void;
   showToast: (m: string) => void;
 }) {
@@ -1579,6 +1620,13 @@ function SettingsView({
       <div className="chip-row">
         <button className={`chip ${theme === 'dark' ? 'active' : ''}`} onClick={() => onChangeTheme('dark')}>{T.themeDark}</button>
         <button className={`chip ${theme === 'light' ? 'active' : ''}`} onClick={() => onChangeTheme('light')}>{T.themeLight}</button>
+      </div>
+
+      <div style={{ fontWeight: 800 }}>{T.listTitleHeader}</div>
+      <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.listTitleHint}</div>
+      <div className="chip-row">
+        <button className={`chip ${!preferDescTitle ? 'active' : ''}`} onClick={() => onChangePreferDescTitle(false)}>{T.listTitleCategory}</button>
+        <button className={`chip ${preferDescTitle ? 'active' : ''}`} onClick={() => onChangePreferDescTitle(true)}>{T.listTitleDescription}</button>
       </div>
 
       <div style={{ fontWeight: 800 }}>{T.cloudTitle}</div>

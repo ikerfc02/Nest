@@ -14,6 +14,7 @@ import com.cuentascasa.app.data.CardAccount
 import com.cuentascasa.app.data.CategoryEntity
 import com.cuentascasa.app.data.CategoryBudget
 import com.cuentascasa.app.data.FinanceRepository
+import com.cuentascasa.app.data.NotificationPrefs
 import com.cuentascasa.app.data.PaymentMethod
 import com.cuentascasa.app.data.PlannedExpense
 import com.cuentascasa.app.data.ReceiptStorage
@@ -85,6 +86,18 @@ class MainViewModel(
 
     /** Active 6-character shared household code, or null for personal workspace. */
     val householdId: StateFlow<String?> = cloudSync.householdId
+
+    private val prefs = NotificationPrefs(appContext)
+    private val _preferDescriptionTitle = MutableStateFlow(prefs.preferDescriptionTitle)
+
+    /** Whether list rows (Moves, Fixed, Forecast) prefer the description/note as primary title. */
+    val preferDescriptionTitle: StateFlow<Boolean> = _preferDescriptionTitle.asStateFlow()
+
+    /** Updates whether list rows show description or category name as their main title. */
+    fun setPreferDescriptionTitle(preferDesc: Boolean) {
+        prefs.preferDescriptionTitle = preferDesc
+        _preferDescriptionTitle.value = preferDesc
+    }
 
     private val _authError = MutableStateFlow<String?>(null)
 

@@ -71,6 +71,7 @@ fun ForecastScreen(viewModel: MainViewModel) {
     val planned by viewModel.plannedExpenses.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val forecast by viewModel.forecast.collectAsStateWithLifecycle()
+    val preferDescTitle by viewModel.preferDescriptionTitle.collectAsStateWithLifecycle()
 
     val catMap = remember(categories) { categories.associateBy { it.id } }
     val monthKey = selectedMonth.toString()
@@ -174,9 +175,12 @@ fun ForecastScreen(viewModel: MainViewModel) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                     CategoryDot(cat, size = 10.dp)
                                     Column(Modifier.padding(start = 10.dp)) {
-                                        Text(item.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        val catLabel = cat?.let { categoryLabel(it) } ?: ""
+                                        val titleText = if (preferDescTitle || catLabel.isBlank()) item.title else catLabel
+                                        val subFirst = if (preferDescTitle || catLabel.isBlank()) catLabel else item.title
+                                        Text(titleText, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         val meta = buildList {
-                                            cat?.let { add(categoryLabel(it)) }
+                                            if (subFirst.isNotBlank()) add(subFirst)
                                             add(item.targetDate?.let { formatDate(LocalDate.ofEpochDay(it)) } ?: stringResource(R.string.forecast_no_date))
                                             add(stringResource(if (item.paymentMethod == PaymentMethod.CASH) R.string.pay_cash else R.string.pay_card))
                                         }.joinToString(" · ")
