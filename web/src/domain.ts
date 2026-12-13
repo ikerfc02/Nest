@@ -248,7 +248,7 @@ export function budgetCarryOverCents(
 
   const spentByYm = new Map<string, number>();
   for (const t of all) {
-    if (t.type === 'EXPENSE' && t.categoryId === categoryId) {
+    if (t.type === 'EXPENSE' && (t.paymentMethod ?? 'CARD') === 'CASH' && t.categoryId === categoryId) {
       const ym = epochDayYearMonth(t.date);
       const k = yearMonthKey(ym.year, ym.month);
       spentByYm.set(k, (spentByYm.get(k) ?? 0) + t.amountCents);

@@ -118,8 +118,10 @@ fun HomeScreen(
 
     val monthItems = all.filter { YearMonth.from(it.localDate) == selectedMonth }
     val summary = ForecastCalculator.summarize(monthItems)
-    val byCategory = ForecastCalculator.expensesByCategory(monthItems)
+    val byCategory = ForecastCalculator.cashExpensesByCategory(monthItems)
     val spentByCategory = byCategory.toMap()
+    val monthCashExpenseCents = ForecastCalculator.cashExpenseCents(monthItems)
+    val monthCardExpenseCents = ForecastCalculator.cardExpenseCents(monthItems)
     val spentDays = monthItems.filter { it.type == TransactionType.EXPENSE }.map { it.localDate.dayOfMonth }.toSet()
 
     var editingBudgetCategoryId by remember { mutableStateOf<Long?>(null) }
@@ -147,17 +149,20 @@ fun HomeScreen(
 
     val hasBudgets = monthBudgets.isNotEmpty()
     val totalBudgetCents = monthBudgets.sumOf { it.limitCents + (carryOverByCategory[it.categoryId] ?: 0L) }
+    val allocatedCashEnvelopesCents = monthBudgets.sumOf { it.limitCents }
+    val prevMonthEndBalance = ForecastCalculator.currentBalance(all, selectedMonth.minusMonths(1).atEndOfMonth())
     val balanceAtEndOfSelected = ForecastCalculator.currentBalance(all, selectedMonth.atEndOfMonth())
     val refDate = if (isCurrentMonth) today else selectedMonth.atEndOfMonth()
     val netWorthCents = remember(cards, all, refDate) { ForecastCalculator.totalNetWorthCents(cards, all, refDate) }
     val cashBalanceCents = remember(all, refDate) { ForecastCalculator.cashBalanceCents(all, refDate) }
-    val totalCardsBalanceCents = netWorthCents - cashBalanceCents
+    val totalCardsBalanceCents = netWorthCents - cashBalanceCents - allocatedCashEnvelopesCents
     val totalCardsBudgetCents = cards.sumOf { it.monthlyBudgetCents }
 
-    // Reference amount for the master envelope: total budget (with rollover) if defined, else total funds.
+    // Master envelope tracks cash envelopes when configured, else total balance including prior month.
+    val masterSpentCents = if (hasBudgets) monthCashExpenseCents else summary.expenseCents
     val referenceCents = if (hasBudgets) totalBudgetCents.coerceAtLeast(1L) else (balanceAtEndOfSelected + summary.expenseCents).coerceAtLeast(1L)
-    val remainingCents = if (hasBudgets) totalBudgetCents - summary.expenseCents else balanceAtEndOfSelected
-    val spentRatio = (summary.expenseCents.toFloat() / referenceCents).coerceIn(0f, 1f)
+    val remainingCents = if (hasBudgets) totalBudgetCents - monthCashExpenseCents else balanceAtEndOfSelected
+    val spentRatio = (masterSpentCents.toFloat() / referenceCents).coerceIn(0f, 1f)
     val dayMarker = when {
         isCurrentMonth -> today.dayOfMonth.toFloat() / daysInMonth
         selectedMonth.isBefore(currentMonth) -> 1f
@@ -215,9 +220,9 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
             )
             val subtitle = if (hasBudgets) {
-                stringResource(R.string.home_master_budget_sub, Money.format(totalBudgetCents), Money.format(summary.expenseCents))
+                stringResource(R.string.home_master_budget_sub, Money.format(totalBudgetCents), Money.format(masterSpentCents))
             } else {
-                stringResource(R.string.home_master_general_sub, Money.format(summary.expenseCents), (spentRatio * 100).toInt())
+                stringResource(R.string.home_master_general_sub, Money.format(masterSpentCents), (spentRatio * 100).toInt())
             }
             Text(
                 subtitle,
@@ -348,17 +353,25 @@ fun HomeScreen(
             }
         }
 
-        // In / Out + Month balance
+        // In / Out + Month balance + Previous month carried-over balance
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SummaryTile(stringResource(R.string.home_in), signedMoney(summary.incomeCents), AppColors.Sage, Modifier.weight(1f))
             SummaryTile(stringResource(R.string.home_out), Money.format(-summary.expenseCents), AppColors.Salmon, Modifier.weight(1f))
         }
-        SummaryTile(
-            stringResource(R.string.home_month_balance),
-            signedMoney(summary.balanceCents),
-            if (summary.balanceCents >= 0) AppColors.Sage else AppColors.Salmon,
-            Modifier.fillMaxWidth(),
-        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SummaryTile(
+                stringResource(R.string.home_month_balance),
+                signedMoney(summary.balanceCents),
+                if (summary.balanceCents >= 0) AppColors.Sage else AppColors.Salmon,
+                Modifier.weight(1f),
+            )
+            SummaryTile(
+                stringResource(R.string.home_prev_month_balance),
+                signedMoney(prevMonthEndBalance),
+                if (prevMonthEndBalance >= 0) AppColors.Sage else AppColors.Salmon,
+                Modifier.weight(1f),
+            )
+        }
 
         // Pending recurring bills/income for the rest of the current month
         if (isCurrentMonth && pendingRecurring.items.isNotEmpty()) {
@@ -399,6 +412,25 @@ fun HomeScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = AppColors.Muted,
                         )
+                    }
+                }
+                if (totalCardsBudgetCents > 0 || monthCardExpenseCents > 0) {
+                    val cardRatio = if (totalCardsBudgetCents > 0) (monthCardExpenseCents.toFloat() / totalCardsBudgetCents).coerceIn(0f, 1f) else 1f
+                    val barColor = if (totalCardsBudgetCents > 0 && monthCardExpenseCents > totalCardsBudgetCents) AppColors.Salmon else AppColors.Purple
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                stringResource(R.string.home_cards_spent_vs_budget, Money.format(monthCardExpenseCents), Money.format(totalCardsBudgetCents)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AppColors.Muted,
+                            )
+                            if (totalCardsBudgetCents > 0) {
+                                Text("${(cardRatio * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = barColor)
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(999.dp)).background(AppColors.SurfaceHigh)) {
+                            Box(Modifier.fillMaxWidth(cardRatio).height(7.dp).clip(RoundedCornerShape(999.dp)).background(barColor))
+                        }
                     }
                 }
                 cards.forEach { card ->

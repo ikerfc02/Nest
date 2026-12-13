@@ -231,6 +231,12 @@ export const T = isSpanish
       removeDate: 'Quitar fecha',
       addDate: 'Añadir fecha',
       logEstimatedFixed: 'Registrar gasto real de fijos estimados',
+      prevMonthBalance: 'Saldo mes anterior',
+      cardsSpentVsBudget: (s: string, b: string) => `Gastado tarjetas: ${s} / ${b}`,
+      cashNoEnvelopeTitle: 'Necesitas un sobre de efectivo',
+      cashNoEnvelopeBody: 'Los gastos en efectivo solo pueden descontar de un sobre creado para este mes. Crea el sobre ahora o cambia el pago a Tarjeta.',
+      cashCreateEnvelopeAndSave: 'Crear sobre y guardar',
+      cashSwitchToCard: 'Cambiar a Tarjeta',
     }
   : {
       navHome: 'Month',
@@ -400,4 +406,10 @@ export const T = isSpanish
       removeDate: 'Remove date',
       addDate: 'Add date',
       logEstimatedFixed: 'Log real amount from estimated fixed bills',
+      prevMonthBalance: 'Previous month',
+      cardsSpentVsBudget: (s: string, b: string) => `Card spent: ${s} / ${b}`,
+      cashNoEnvelopeTitle: 'Cash envelope required',
+      cashNoEnvelopeBody: 'Cash expenses can only discount from an existing envelope for this month. Create the envelope now or switch to Card.',
+      cashCreateEnvelopeAndSave: 'Create envelope & save',
+      cashSwitchToCard: 'Switch to Card',
     };

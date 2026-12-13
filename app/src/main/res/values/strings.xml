@@ -278,4 +278,10 @@
     <string name="recurring_estimated_label">Estimated amount</string>
     <string name="recurring_estimated_hint">Does not auto-create; log the real amount from Moves</string>
     <string name="transactions_estimated_fixed">Log real amount from estimated fixed bills</string>
+    <string name="home_prev_month_balance">Previous month</string>
+    <string name="home_cards_spent_vs_budget">Card spent: %1$s / %2$s</string>
+    <string name="cash_no_envelope_title">Cash envelope required</string>
+    <string name="cash_no_envelope_body">Cash expenses can only discount from an existing envelope for this month. Create the envelope now or switch to Card.</string>
+    <string name="cash_create_envelope_and_save">Create envelope &amp; save</string>
+    <string name="cash_switch_to_card">Switch to Card</string>
 </resources>

@@ -76,6 +76,7 @@ import com.cuentascasa.app.ui.theme.OutlinedButton
 import com.cuentascasa.app.ui.theme.categoryLabel
 import com.cuentascasa.app.ui.theme.color
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.TextStyle
 
 /** Sage for income, salmon for expense. */
@@ -379,6 +380,7 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
     val context = LocalContext.current
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
+    val budgets by viewModel.budgets.collectAsStateWithLifecycle()
     val form = remember { EntryFormState() }
     var paymentMethod by remember { mutableStateOf(PaymentMethod.CARD) }
     var cardId by remember { mutableStateOf<Long?>(null) }
@@ -386,6 +388,8 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
     var receiptPath by remember { mutableStateOf<String?>(null) }
     var showReceiptViewer by remember { mutableStateOf(false) }
     var showError by remember { mutableStateOf(false) }
+    var showMissingEnvelopeDialog by remember { mutableStateOf(false) }
+    var newEnvelopeLimitText by remember { mutableStateOf("") }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -479,6 +483,13 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
                 if (cents == null) {
                     showError = true
                 } else {
+                    val txYm = YearMonth.from(form.date).toString()
+                    val hasEnvelope = budgets.any { it.categoryId == form.categoryId && it.yearMonth == txYm }
+                    if (form.type == TransactionType.EXPENSE && paymentMethod == PaymentMethod.CASH && !hasEnvelope) {
+                        newEnvelopeLimitText = form.amountText
+                        showMissingEnvelopeDialog = true
+                        return@Button
+                    }
                     val oldPath = existing?.receiptPath
                     if (oldPath != null && oldPath != receiptPath) {
                         ReceiptStorage.delete(oldPath)
@@ -539,5 +550,57 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
                 },
             )
         }
+    }
+
+    if (showMissingEnvelopeDialog) {
+        val txCents = Money.parseToCents(form.amountText) ?: 0L
+        val txYm = YearMonth.from(form.date).toString()
+        AlertDialog(
+            onDismissRequest = { showMissingEnvelopeDialog = false },
+            title = { Text(stringResource(R.string.cash_no_envelope_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.cash_no_envelope_body))
+                    OutlinedTextField(
+                        value = newEnvelopeLimitText,
+                        onValueChange = { newEnvelopeLimitText = Money.filterNumericInput(it) },
+                        label = { Text(stringResource(R.string.envelope_limit_label)) },
+                        suffix = { Text("€") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val limit = Money.parseToCents(newEnvelopeLimitText) ?: return@TextButton
+                    viewModel.saveBudget(form.categoryId, limit, rollover = false, yearMonth = txYm)
+                    viewModel.saveTransaction(
+                        TransactionEntity(
+                            id = existing?.id ?: 0L,
+                            amountCents = txCents,
+                            type = form.type,
+                            categoryId = form.categoryId,
+                            date = form.date.toEpochDay(),
+                            note = form.note.trim(),
+                            recurringId = existing?.recurringId,
+                            receiptPath = receiptPath,
+                            paymentMethod = PaymentMethod.CASH,
+                            cardId = null,
+                        ),
+                    )
+                    showMissingEnvelopeDialog = false
+                    onDone()
+                }) { Text(stringResource(R.string.cash_create_envelope_and_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    paymentMethod = PaymentMethod.CARD
+                    if (cardId == null) cardId = cards.firstOrNull()?.id
+                    showMissingEnvelopeDialog = false
+                }) { Text(stringResource(R.string.cash_switch_to_card)) }
+            },
+        )
     }
 }

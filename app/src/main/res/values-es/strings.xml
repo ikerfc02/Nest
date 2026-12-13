@@ -278,4 +278,10 @@
     <string name="recurring_estimated_label">Importe estimado</string>
     <string name="recurring_estimated_hint">No se crea solo; añade el gasto real desde Movimientos</string>
     <string name="transactions_estimated_fixed">Registrar gasto real de fijos estimados</string>
+    <string name="home_prev_month_balance">Saldo mes anterior</string>
+    <string name="home_cards_spent_vs_budget">Gastado tarjetas: %1$s / %2$s</string>
+    <string name="cash_no_envelope_title">Necesitas un sobre de efectivo</string>
+    <string name="cash_no_envelope_body">Los gastos en efectivo solo pueden descontar de un sobre creado para este mes. Crea el sobre ahora o cambia el pago a Tarjeta.</string>
+    <string name="cash_create_envelope_and_save">Crear sobre y guardar</string>
+    <string name="cash_switch_to_card">Cambiar a Tarjeta</string>
 </resources>

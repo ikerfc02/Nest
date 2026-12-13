@@ -138,11 +138,15 @@ fun RecurringEditScreen(viewModel: MainViewModel, ruleId: Long?, onDone: () -> U
     val currentYearMonth = remember { YearMonth.now().toString() }
     val existingBudget = budgets.firstOrNull { it.categoryId == form.categoryId && it.yearMonth == currentYearMonth }
 
-    LaunchedEffect(ruleId, form.type, frequency, existingBudget) {
+    LaunchedEffect(ruleId, form.type, frequency, paymentMethod, existingBudget) {
         if (ruleId == null && !userTouchedEnvelopeSwitch) {
             createOrAddEnvelope = form.type == TransactionType.EXPENSE &&
+                paymentMethod == PaymentMethod.CASH &&
                 frequency == Frequency.MONTHLY &&
                 existingBudget == null
+        }
+        if (paymentMethod != PaymentMethod.CASH) {
+            createOrAddEnvelope = false
         }
     }
 
@@ -244,7 +248,7 @@ fun RecurringEditScreen(viewModel: MainViewModel, ruleId: Long?, onDone: () -> U
                 Text(stringResource(R.string.field_remove_end_date))
             }
         }
-        if (form.type == TransactionType.EXPENSE) {
+        if (form.type == TransactionType.EXPENSE && paymentMethod == PaymentMethod.CASH) {
             Card(
                 Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -305,7 +309,7 @@ fun RecurringEditScreen(viewModel: MainViewModel, ruleId: Long?, onDone: () -> U
                             isEstimated = isEstimated || !hasDate,
                         ),
                     )
-                    if (form.type == TransactionType.EXPENSE && createOrAddEnvelope) {
+                    if (form.type == TransactionType.EXPENSE && paymentMethod == PaymentMethod.CASH && createOrAddEnvelope) {
                         if (existingBudget == null) {
                             viewModel.saveBudget(form.categoryId, cents, yearMonth = currentYearMonth)
                         } else {

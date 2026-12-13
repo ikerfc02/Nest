@@ -126,6 +126,23 @@ object ForecastCalculator {
             .map { (categoryId, items) -> categoryId to items.sumOf { it.amountCents } }
             .sortedByDescending { it.second }
 
+    /** Cash-only expense totals per category id, biggest first (used by cash envelopes). */
+    fun cashExpensesByCategory(transactions: List<TransactionEntity>): List<Pair<Long, Long>> =
+        transactions.filter { it.type == TransactionType.EXPENSE && it.paymentMethod == com.cuentascasa.app.data.PaymentMethod.CASH }
+            .groupBy { it.categoryId }
+            .map { (categoryId, items) -> categoryId to items.sumOf { it.amountCents } }
+            .sortedByDescending { it.second }
+
+    /** Sum of cash expenses in [transactions]. */
+    fun cashExpenseCents(transactions: List<TransactionEntity>): Long =
+        transactions.filter { it.type == TransactionType.EXPENSE && it.paymentMethod == com.cuentascasa.app.data.PaymentMethod.CASH }
+            .sumOf { it.amountCents }
+
+    /** Sum of card/bank expenses in [transactions]. */
+    fun cardExpenseCents(transactions: List<TransactionEntity>): Long =
+        transactions.filter { it.type == TransactionType.EXPENSE && it.paymentMethod == com.cuentascasa.app.data.PaymentMethod.CARD }
+            .sumOf { it.amountCents }
+
     /** Total balance (all incomes minus all expenses) of transactions dated up to [today]. */
     fun currentBalance(all: List<TransactionEntity>, today: LocalDate): Long =
         all.filter { it.date <= today.toEpochDay() }.sumOf { it.signedCents }
@@ -149,7 +166,11 @@ object ForecastCalculator {
 
         val budgetsByYm = allBudgets.filter { it.categoryId == categoryId }.associateBy { it.yearMonth }
         val spentByYm = allTransactions
-            .filter { it.type == TransactionType.EXPENSE && it.categoryId == categoryId }
+            .filter {
+                it.type == TransactionType.EXPENSE &&
+                    it.paymentMethod == com.cuentascasa.app.data.PaymentMethod.CASH &&
+                    it.categoryId == categoryId
+            }
             .groupBy { YearMonth.from(it.localDate).toString() }
             .mapValues { (_, list) -> list.sumOf { it.amountCents } }
 

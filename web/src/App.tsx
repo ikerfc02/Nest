@@ -356,9 +356,16 @@ function HomeView({
   const sum = summarize(monthItems);
   const spentByCat = new Map<number, number>();
   const spentDays = new Set<number>();
+  let monthCashExpense = 0;
+  let monthCardExpense = 0;
   for (const t of monthItems) {
     if (t.type === 'EXPENSE') {
-      spentByCat.set(t.categoryId, (spentByCat.get(t.categoryId) ?? 0) + t.amountCents);
+      if ((t.paymentMethod ?? 'CARD') === 'CASH') {
+        spentByCat.set(t.categoryId, (spentByCat.get(t.categoryId) ?? 0) + t.amountCents);
+        monthCashExpense += t.amountCents;
+      } else {
+        monthCardExpense += t.amountCents;
+      }
       spentDays.add(new Date(t.date * 86_400_000).getUTCDate());
     }
   }
@@ -375,16 +382,20 @@ function HomeView({
   const totalBudget = budgets.reduce((s, b) => s + b.limitCents + (carryByCat.get(b.categoryId) ?? 0), 0);
 
   const endOfSelDay = Math.floor(Date.UTC(selYear, selMonth - 1, totalDays) / 86_400_000);
+  const prevEndDay = Math.floor(Date.UTC(selYear, selMonth - 1, 0) / 86_400_000);
+  const prevMonthBal = currentBalance(data.transactions, prevEndDay);
   const refDay = isCurrent ? today : endOfSelDay;
   const balEnd = currentBalance(data.transactions, endOfSelDay);
+  const allocatedEnvelopes = budgets.reduce((s, b) => s + b.limitCents, 0);
   const netWorth = totalNetWorthCents(data.cards, data.transactions, refDay);
   const cashBal = cashBalanceCents(data.transactions, refDay);
-  const cardsBal = netWorth - cashBal;
+  const cardsBal = netWorth - cashBal - allocatedEnvelopes;
   const cardsBudgetTotal = data.cards.reduce((s, c) => s + c.monthlyBudgetCents, 0);
 
+  const masterSpent = hasBudgets ? monthCashExpense : sum.expenseCents;
   const refCents = hasBudgets ? Math.max(1, totalBudget) : Math.max(1, balEnd + sum.expenseCents);
-  const remCents = hasBudgets ? totalBudget - sum.expenseCents : balEnd;
-  const spentRatio = Math.min(1, Math.max(0, sum.expenseCents / refCents));
+  const remCents = hasBudgets ? totalBudget - monthCashExpense : balEnd;
+  const spentRatio = Math.min(1, Math.max(0, masterSpent / refCents));
   const dayMarker = isCurrent && todayDom ? todayDom / totalDays : selYear < todayYm.year || (selYear === todayYm.year && selMonth < todayYm.month) ? 1 : 0;
   const daysLeft = isCurrent && todayDom ? Math.max(1, totalDays - todayDom + 1) : totalDays;
   const dailyLeft = Math.floor(Math.max(0, remCents) / daysLeft);
@@ -439,8 +450,8 @@ function HomeView({
             <div className="big">{formatMoney(remCents)}</div>
             <div className="sub">
               {hasBudgets
-                ? T.masterBudgetSub(formatMoney(totalBudget), formatMoney(sum.expenseCents))
-                : T.masterGeneralSub(formatMoney(sum.expenseCents), Math.round(spentRatio * 100))}
+                ? T.masterBudgetSub(formatMoney(totalBudget), formatMoney(masterSpent))
+                : T.masterGeneralSub(formatMoney(masterSpent), Math.round(spentRatio * 100))}
             </div>
             <div className="track">
               <div className="track-fill" style={{ width: `${spentRatio * 100}%` }} />
@@ -485,10 +496,18 @@ function HomeView({
             </div>
           </div>
 
-          <div className="card">
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.monthBalance}</div>
-            <div style={{ fontSize: 22, fontWeight: 800, color: sum.balanceCents >= 0 ? 'var(--sage)' : 'var(--salmon)' }}>
-              {formatSignedMoney(sum.balanceCents)}
+          <div className="grid2">
+            <div className="card">
+              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.monthBalance}</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: sum.balanceCents >= 0 ? 'var(--sage)' : 'var(--salmon)' }}>
+                {formatSignedMoney(sum.balanceCents)}
+              </div>
+            </div>
+            <div className="card">
+              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.prevMonthBalance}</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: prevMonthBal >= 0 ? 'var(--sage)' : 'var(--salmon)' }}>
+                {formatSignedMoney(prevMonthBal)}
+              </div>
             </div>
           </div>
 
@@ -671,6 +690,21 @@ function HomeView({
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>{T.budgetShort(formatMoney(cardsBudgetTotal))}</div>
               </div>
             </div>
+            {(cardsBudgetTotal > 0 || monthCardExpense > 0) && (() => {
+              const cRatio = cardsBudgetTotal > 0 ? Math.min(1, monthCardExpense / cardsBudgetTotal) : 1;
+              const cColor = cardsBudgetTotal > 0 && monthCardExpense > cardsBudgetTotal ? 'var(--salmon)' : 'var(--purple)';
+              return (
+                <div className="stack" style={{ gap: 4 }}>
+                  <div className="row-between" style={{ fontSize: 11, color: 'var(--muted)' }}>
+                    <span>{T.cardsSpentVsBudget(formatMoney(monthCardExpense), formatMoney(cardsBudgetTotal))}</span>
+                    {cardsBudgetTotal > 0 && <strong style={{ color: cColor }}>{Math.round(cRatio * 100)}%</strong>}
+                  </div>
+                  <div className="mini-bar" style={{ height: 7, background: 'var(--surface-high)' }}>
+                    <div style={{ width: `${cRatio * 100}%`, background: cColor }} />
+                  </div>
+                </div>
+              );
+            })()}
             {data.cards.map((c) => {
               const cBal = cardBalanceCents(c, data.transactions, refDay);
               return (
@@ -729,6 +763,13 @@ function HomeView({
           existing={null}
           categories={data.categories}
           cards={data.cards}
+          budgets={data.budgets}
+          onCreateBudget={(cId, ym, limitCents) => {
+            updateData((d) => ({
+              ...d,
+              budgets: [...d.budgets, { categoryId: cId, yearMonth: ym, limitCents, rollover: false, sortOrder: d.budgets.filter((b) => b.yearMonth === ym).length }],
+            }));
+          }}
           onSave={(tx) => {
             updateData((d) => {
               const nextId = (d.transactions.reduce((m, t) => Math.max(m, t.id), 0) || 0) + 1;
@@ -1021,6 +1062,13 @@ function MovesView({
           existing={editing === 'new' ? null : editing}
           categories={data.categories}
           cards={data.cards}
+          budgets={data.budgets}
+          onCreateBudget={(cId, ym, limitCents) => {
+            updateData((d) => ({
+              ...d,
+              budgets: [...d.budgets, { categoryId: cId, yearMonth: ym, limitCents, rollover: false, sortOrder: d.budgets.filter((b) => b.yearMonth === ym).length }],
+            }));
+          }}
           onSave={saveTx}
           onDelete={(id) => {
             updateData((d) => ({ ...d, transactions: d.transactions.filter((t) => t.id !== id) }));
@@ -1871,6 +1919,8 @@ function TxModal({
   existing,
   categories,
   cards,
+  budgets,
+  onCreateBudget,
   onSave,
   onDelete,
   onClose,
@@ -1878,6 +1928,8 @@ function TxModal({
   existing: TransactionItem | null;
   categories: CategoryItem[];
   cards: CardAccountItem[];
+  budgets?: BudgetItem[];
+  onCreateBudget?: (catId: number, ym: string, limitCents: number) => void;
   onSave: (item: TransactionItem) => void;
   onDelete: (id: number) => void;
   onClose: () => void;
@@ -1890,6 +1942,8 @@ function TxModal({
   const [note, setNote] = useState(existing?.note ?? '');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(existing?.paymentMethod ?? 'CARD');
   const [cardId, setCardId] = useState<number | null>(existing?.cardId ?? cards[0]?.id ?? null);
+  const [missingEnvPrompt, setMissingEnvPrompt] = useState(false);
+  const [envLimit, setEnvLimit] = useState('');
 
   const matching = categories.filter((c) => c.type === type);
 
@@ -1931,12 +1985,21 @@ function TxModal({
         onClick={() => {
           const cents = parseToCents(amount);
           if (!cents) return;
+          const day = isoToEpochDay(date);
+          const dYm = epochDayYearMonth(day);
+          const ymKey = yearMonthKey(dYm.year, dYm.month);
+          const hasEnv = (budgets ?? []).some((b) => b.categoryId === catId && b.yearMonth === ymKey);
+          if (type === 'EXPENSE' && paymentMethod === 'CASH' && !hasEnv) {
+            setEnvLimit(amount);
+            setMissingEnvPrompt(true);
+            return;
+          }
           onSave({
             id: cur?.id ?? 0,
             amountCents: cents,
             type,
             categoryId: catId,
-            date: isoToEpochDay(date),
+            date: day,
             note: note.trim(),
             recurringId: cur?.recurringId ?? null,
             paymentMethod,
@@ -1946,6 +2009,52 @@ function TxModal({
       >
         {T.save}
       </button>
+      {missingEnvPrompt && (
+        <div className="card stack" style={{ border: '1px solid var(--salmon)', gap: 8 }}>
+          <strong style={{ fontSize: 13, color: 'var(--salmon)' }}>{T.cashNoEnvelopeTitle}</strong>
+          <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.cashNoEnvelopeBody}</div>
+          <input className="input" inputMode="decimal" placeholder={T.limitLabel} value={envLimit} onChange={(e) => setEnvLimit(filterNumericInput(e.target.value))} />
+          <div className="row-gap">
+            <button
+              className="btn-primary"
+              style={{ flex: 1 }}
+              onClick={() => {
+                const cents = parseToCents(amount);
+                const limit = parseToCents(envLimit);
+                if (!cents || !limit) return;
+                const day = isoToEpochDay(date);
+                const dYm = epochDayYearMonth(day);
+                const ymKey = yearMonthKey(dYm.year, dYm.month);
+                onCreateBudget?.(catId, ymKey, limit);
+                setMissingEnvPrompt(false);
+                onSave({
+                  id: cur?.id ?? 0,
+                  amountCents: cents,
+                  type,
+                  categoryId: catId,
+                  date: day,
+                  note: note.trim(),
+                  recurringId: cur?.recurringId ?? null,
+                  paymentMethod: 'CASH',
+                  cardId: null,
+                });
+              }}
+            >
+              {T.cashCreateEnvelopeAndSave}
+            </button>
+            <button
+              className="btn-outline"
+              style={{ flex: 1 }}
+              onClick={() => {
+                setPaymentMethod('CARD');
+                setMissingEnvPrompt(false);
+              }}
+            >
+              {T.cashSwitchToCard}
+            </button>
+          </div>
+        </div>
+      )}
       {cur && (
         <>
           <button className="btn-outline" onClick={() => { setCur(null); setDate(dateToIso(todayEpochDay())); }}>{T.duplicate}</button>
@@ -2065,7 +2174,7 @@ function FixedModal({
           );
         })}
       </div>
-      {type === 'EXPENSE' && (
+      {type === 'EXPENSE' && paymentMethod === 'CASH' && (
         <label className="row-between" style={{ fontSize: 13 }}>
           <span>{hasBudget ? T.addEnvelope : T.createEnvelope}</span>
           <input type="checkbox" checked={createEnv} onChange={(e) => setCreateEnv(e.target.checked)} />
