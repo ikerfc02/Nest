@@ -692,6 +692,11 @@ function HomeView({
               <strong style={{ fontSize: 15 }}>{T.netWorth}</strong>
               <strong style={{ fontSize: 20, color: netWorth >= 0 ? 'var(--sage)' : 'var(--salmon)' }}>{formatMoney(netWorth)}</strong>
             </div>
+            {allocatedEnvelopes > 0 && (
+              <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+                {T.netWorthBreakdown(formatMoney(rawNetWorth - cashBal), formatMoney(allocatedEnvelopes), formatMoney(cardsBal))}
+              </div>
+            )}
             <div className="grid2">
               <div style={{ background: 'var(--surface-high)', borderRadius: 12, padding: 10 }}>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>💵 {T.cash}</div>

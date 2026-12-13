@@ -255,6 +255,7 @@ export const T = isSpanish
       navSavings: 'Huchas',
       navForecastShort: 'Prev.',
       savingsTotalSaved: 'Total ahorrado',
+      netWorthBreakdown: (g: string, e: string, a: string) => `Bruto banco: ${g} − Sobres: ${e} = ${a}`,
     }
   : {
       navHome: 'Month',
@@ -448,4 +449,5 @@ export const T = isSpanish
       navSavings: 'Goals',
       navForecastShort: 'Plan',
       savingsTotalSaved: 'Total saved',
+      netWorthBreakdown: (g: string, e: string, a: string) => `Bank gross: ${g} − Envelopes: ${e} = ${a}`,
     };

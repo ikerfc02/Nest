@@ -302,4 +302,5 @@
     <string name="nav_savings">Goals</string>
     <string name="nav_forecast_short">Plan</string>
     <string name="savings_total_saved">Total saved</string>
+    <string name="home_net_worth_breakdown">Bank gross: %1$s − Envelopes: %2$s = %3$s</string>
 </resources>

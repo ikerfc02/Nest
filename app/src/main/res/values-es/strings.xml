@@ -302,4 +302,5 @@
     <string name="nav_savings">Huchas</string>
     <string name="nav_forecast_short">Prev.</string>
     <string name="savings_total_saved">Total ahorrado</string>
+    <string name="home_net_worth_breakdown">Bruto banco: %1$s − Sobres: %2$s = %3$s</string>
 </resources>

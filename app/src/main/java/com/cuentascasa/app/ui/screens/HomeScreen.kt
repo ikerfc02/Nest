@@ -468,6 +468,18 @@ fun HomeScreen(
                         color = if (netWorthCents >= 0) AppColors.Sage else AppColors.Salmon,
                     )
                 }
+                if (allocatedCashEnvelopesCents > 0L) {
+                    Text(
+                        stringResource(
+                            R.string.home_net_worth_breakdown,
+                            Money.format(rawCardsPlusCash - cashBalanceRawCents),
+                            Money.format(allocatedCashEnvelopesCents),
+                            Money.format(totalCardsBalanceCents),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppColors.Muted,
+                    )
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceHigh).padding(10.dp)) {
                         Text("💵 ${stringResource(R.string.home_cash_label)}", style = MaterialTheme.typography.labelSmall, color = AppColors.Muted)
