@@ -155,6 +155,7 @@ data class TransactionEntity(
     val receiptPath: String? = null,
     val paymentMethod: PaymentMethod = PaymentMethod.CASH,
     val cardId: Long? = null,
+    val plannedExpenseId: Long? = null,
 ) {
     /** The movement amount with sign: positive for income, negative for expense. */
     val signedCents: Long get() = if (type == TransactionType.INCOME) amountCents else -amountCents

@@ -1,6 +1,6 @@
 {
     "apkUrl":  "https://raw.githubusercontent.com/ikerfc02/Nest/main/releases/Nest.apk",
-    "versionCode":  8,
-    "versionName":  "0.2.6",
-    "notes":  "v0.2.6: sobres solo efectivo, validación sin sobre, barra presupuesto tarjetas y saldo mes anterior"
+    "versionCode":  9,
+    "versionName":  "0.2.7",
+    "notes":  "v0.2.7: preferencia de título Categoría o Descripción en Movimientos, Fijos y Previsión"
 }

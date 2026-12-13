@@ -387,6 +387,7 @@ export function normalizeNestData(rawObj: unknown): NestData {
     recurringId: t.recurringId != null ? Number(t.recurringId) : null,
     paymentMethod: t.paymentMethod === 'CASH' ? 'CASH' : 'CARD',
     cardId: t.cardId != null ? Number(t.cardId) : null,
+    plannedExpenseId: t.plannedExpenseId != null ? Number(t.plannedExpenseId) : null,
   }));
 
   const rawRules = Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [];

@@ -65,6 +65,7 @@ data class TransactionBackup(
     val recurringId: Long? = null,
     val paymentMethod: String = PaymentMethod.CASH.name,
     val cardId: Long? = null,
+    val plannedExpenseId: Long? = null,
 )
 
 /** Serializable mirror of [RecurringRule]. */
@@ -165,6 +166,7 @@ object BackupCodec {
                     recurringId = it.recurringId,
                     paymentMethod = it.paymentMethod.name,
                     cardId = it.cardId,
+                    plannedExpenseId = it.plannedExpenseId,
                 )
             },
             recurringRules = rules.map {
@@ -274,7 +276,7 @@ object BackupCodec {
         val type = TransactionType.valueOf(it.type)
         val catId = it.categoryId ?: Category.fromNameOrDefault(it.category, type).stableId
         val pm = enumOrNull<PaymentMethod>(it.paymentMethod) ?: PaymentMethod.CASH
-        TransactionEntity(it.id, it.amountCents, type, catId, it.date, it.note, it.recurringId, paymentMethod = pm, cardId = it.cardId)
+        TransactionEntity(it.id, it.amountCents, type, catId, it.date, it.note, it.recurringId, paymentMethod = pm, cardId = it.cardId, plannedExpenseId = it.plannedExpenseId)
     }
 
     /** Converts validated recurring rows back to entities (supports v1..v5). */

@@ -387,9 +387,11 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val budgets by viewModel.budgets.collectAsStateWithLifecycle()
+    val plannedExpenses by viewModel.plannedExpenses.collectAsStateWithLifecycle()
     val form = remember { EntryFormState() }
     var paymentMethod by remember { mutableStateOf(PaymentMethod.CARD) }
     var cardId by remember { mutableStateOf<Long?>(null) }
+    var plannedExpenseId by remember { mutableStateOf<Long?>(null) }
     var existing by remember { mutableStateOf<TransactionEntity?>(null) }
     var receiptPath by remember { mutableStateOf<String?>(null) }
     var showReceiptViewer by remember { mutableStateOf(false) }
@@ -421,6 +423,7 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
                 receiptPath = it.receiptPath
                 paymentMethod = it.paymentMethod
                 cardId = it.cardId
+                plannedExpenseId = it.plannedExpenseId
             }
         }
     }
@@ -445,6 +448,52 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
             },
             onCardChange = { cardId = it },
         )
+        if (form.type == TransactionType.EXPENSE && plannedExpenses.isNotEmpty()) {
+            val selectedPlanned = plannedExpenses.firstOrNull { it.id == plannedExpenseId }
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = AppColors.Surface),
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.tx_is_planned_label), fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.tx_is_planned_hint), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = plannedExpenseId != null,
+                            onCheckedChange = { enabled ->
+                                if (enabled) {
+                                    val first = plannedExpenses.first()
+                                    plannedExpenseId = first.id
+                                    if (existing == null) form.categoryId = first.categoryId
+                                } else {
+                                    plannedExpenseId = null
+                                }
+                            },
+                        )
+                    }
+                    if (plannedExpenseId != null) {
+                        DropdownField(
+                            label = stringResource(R.string.tx_planned_select),
+                            selectedText = selectedPlanned?.title ?: "",
+                            options = plannedExpenses.map { it.id to "${it.title} (${Money.format(it.estimatedCents)})" },
+                            onSelect = { id ->
+                                plannedExpenseId = id
+                                plannedExpenses.firstOrNull { it.id == id }?.let { picked ->
+                                    if (existing == null) form.categoryId = picked.categoryId
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
 
         // Receipt / invoice photo
         val currentBitmap = remember(receiptPath) {
@@ -512,6 +561,7 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
                             receiptPath = receiptPath,
                             paymentMethod = paymentMethod,
                             cardId = if (paymentMethod == PaymentMethod.CARD) cardId else null,
+                            plannedExpenseId = if (form.type == TransactionType.EXPENSE) plannedExpenseId else null,
                         ),
                     )
                     onDone()
@@ -594,6 +644,7 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
                             receiptPath = receiptPath,
                             paymentMethod = PaymentMethod.CASH,
                             cardId = null,
+                            plannedExpenseId = if (form.type == TransactionType.EXPENSE) plannedExpenseId else null,
                         ),
                     )
                     showMissingEnvelopeDialog = false

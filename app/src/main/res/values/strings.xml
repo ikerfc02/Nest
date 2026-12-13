@@ -288,4 +288,15 @@
     <string name="settings_list_title_hint">Choose whether Moves, Fixed and Forecast show category or description first.</string>
     <string name="settings_title_category">Category</string>
     <string name="settings_title_description">Description</string>
+    <string name="home_master_bank">Bank balance · Cards</string>
+    <string name="home_master_bank_no_budget">Spent with card this month: %1$s</string>
+    <string name="tx_is_planned_label">Planned expense?</string>
+    <string name="tx_is_planned_hint">Links this movement to a cumulative forecast item</string>
+    <string name="tx_planned_select">Select forecast item</string>
+    <string name="forecast_edit_title">Edit planned expense</string>
+    <string name="forecast_estimated_short">Planned</string>
+    <string name="forecast_remaining_short">Left</string>
+    <string name="forecast_over_short">Over</string>
+    <string name="forecast_linked_count">%1$d movements</string>
+    <string name="forecast_planned_summary_line">Forecasts: %1$s planned · %2$s spent · %3$s left</string>
 </resources>

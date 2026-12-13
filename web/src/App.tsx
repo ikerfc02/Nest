@@ -480,6 +480,39 @@ function HomeView({
             )}
           </div>
 
+          {(() => {
+            const bankOver = cardsBudgetTotal > 0 && monthCardExpense > cardsBudgetTotal;
+            const bankRef = cardsBudgetTotal > 0 ? Math.max(1, cardsBudgetTotal) : Math.max(1, cardsBal + monthCardExpense);
+            const bankRatio = Math.min(1, Math.max(0, monthCardExpense / bankRef));
+            const bankDailyLeft = cardsBudgetTotal > 0 ? Math.floor(Math.max(0, cardsBudgetTotal - monthCardExpense) / daysLeft) : Math.floor(Math.max(0, cardsBal) / daysLeft);
+            const bankAhead = isCurrent && bankRatio > dayMarker;
+            return (
+              <div className="envelope-master" style={{ background: bankOver ? 'var(--salmon)' : 'var(--sage)' }}>
+                <div className="k">{T.masterBank}</div>
+                <div className="big">{formatMoney(cardsBal)}</div>
+                <div className="sub">
+                  {cardsBudgetTotal > 0
+                    ? T.masterBudgetSub(formatMoney(cardsBudgetTotal), formatMoney(monthCardExpense))
+                    : T.masterBankNoBudget(formatMoney(monthCardExpense))}
+                </div>
+                <div className="track">
+                  <div className="track-fill" style={{ width: `${bankRatio * 100}%` }} />
+                  <div className="track-marker" style={{ left: `${Math.min(98, Math.max(2, dayMarker * 100))}%` }} />
+                </div>
+                <div className="row-between" style={{ fontSize: 11, fontWeight: 700, marginTop: 6 }}>
+                  <span>{T.spentPct(Math.round(bankRatio * 100))}</span>
+                  {isCurrent && <span>{T.perDay(formatMoney(bankDailyLeft))}</span>}
+                </div>
+                {isCurrent && cardsBudgetTotal > 0 && (
+                  <div className="pace-pill">
+                    <span>{bankAhead ? T.paceWarn : T.paceOk}</span>
+                    <span>{T.cardsSpentVsBudget(formatMoney(monthCardExpense), formatMoney(cardsBudgetTotal))}</span>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           <div>
             <div className="day-strip">
               {Array.from({ length: totalDays }, (_, i) => i + 1).map((d) => {
@@ -770,11 +803,12 @@ function HomeView({
       <button className="fab" onClick={() => setQuickTxOpen(true)}>+</button>
 
       {quickTxOpen && (
-        <TxModal
+          <TxModal
           existing={null}
           categories={data.categories}
           cards={data.cards}
           budgets={data.budgets}
+          plannedExpenses={data.plannedExpenses}
           onCreateBudget={(cId, ym, limitCents) => {
             updateData((d) => ({
               ...d,
@@ -1082,6 +1116,7 @@ function MovesView({
           categories={data.categories}
           cards={data.cards}
           budgets={data.budgets}
+          plannedExpenses={data.plannedExpenses}
           onCreateBudget={(cId, ym, limitCents) => {
             updateData((d) => ({
               ...d,
@@ -1376,7 +1411,8 @@ function ForecastView({
   updateData: (fn: (d: NestData) => NestData) => void;
 }) {
   const [newPlannedOpen, setNewPlannedOpen] = useState(false);
-  const [confirming, setConfirming] = useState<PlannedExpenseItem | null>(null);
+  const [editPlanned, setEditPlanned] = useState<PlannedExpenseItem | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
 
   const today = todayEpochDay();
   const monthKey = yearMonthKey(selYear, selMonth);
@@ -1426,9 +1462,18 @@ function ForecastView({
         <div className="mini-bar" style={{ height: 10, background: 'var(--surface-high)' }}>
           <div style={{ width: `${Math.min(100, Math.round((actualSpent / maxRef) * 100))}%`, background: actualSpent > expectedTotal && expectedTotal > 0 ? 'var(--salmon)' : 'var(--sage)' }} />
         </div>
-        {plannedTotal > 0 && (
-          <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.plannedExtra(formatMoney(plannedTotal))}</div>
-        )}
+        {(() => {
+          const plannedActualTotal = activePlanned.reduce(
+            (acc, p) => acc + data.transactions.filter((t) => t.plannedExpenseId === p.id).reduce((s, t) => s + t.amountCents, 0),
+            0,
+          );
+          if (plannedTotal <= 0 && plannedActualTotal <= 0) return null;
+          return (
+            <div style={{ fontSize: 12, color: 'var(--mustard)' }}>
+              {T.plannedSummaryLine(formatMoney(plannedTotal), formatMoney(plannedActualTotal), formatMoney(Math.max(0, plannedTotal - plannedActualTotal)))}
+            </div>
+          );
+        })()}
       </div>
 
       <div className="row-between">
@@ -1445,8 +1490,14 @@ function ForecastView({
           {activePlanned.map((p) => {
             const cat = catMap.get(p.categoryId);
             const method = p.paymentMethod === 'CASH' ? `💵 ${T.cash}` : `💳 ${T.bankCard}`;
+            const linkedTxs = data.transactions.filter((t) => t.plannedExpenseId === p.id).sort((a, b) => b.date - a.date);
+            const actualSpent = linkedTxs.reduce((s, t) => s + t.amountCents, 0);
+            const remaining = p.estimatedCents - actualSpent;
+            const ratio = p.estimatedCents > 0 ? Math.min(1, actualSpent / p.estimatedCents) : 0;
+            const barColor = actualSpent > p.estimatedCents ? 'var(--salmon)' : 'var(--purple)';
+            const isExp = expandedIds.has(p.id);
             return (
-              <div key={p.id} className="card stack" style={{ gap: 8 }}>
+              <div key={p.id} className="card stack" style={{ gap: 8, cursor: 'pointer' }} onClick={() => setEditPlanned(p)}>
                 <div className="row-between">
                   <div>
                     {(() => {
@@ -1464,18 +1515,53 @@ function ForecastView({
                   </div>
                   <strong style={{ fontSize: 16, color: 'var(--mustard)' }}>{formatMoney(p.estimatedCents)}</strong>
                 </div>
-                <div className="row-gap">
-                  <button className="btn-primary" style={{ flex: 1, padding: '8px 10px' }} onClick={() => setConfirming(p)}>
-                    {T.confirm}
-                  </button>
-                  <button
-                    className="btn-outline"
-                    style={{ flex: 1, padding: '8px 10px', color: 'var(--salmon)' }}
-                    onClick={() => updateData((d) => ({ ...d, plannedExpenses: d.plannedExpenses.filter((x) => x.id !== p.id) }))}
-                  >
-                    {T.dismiss}
-                  </button>
+                <div className="mini-bar" style={{ height: 8, background: 'var(--surface-high)' }}>
+                  <div style={{ width: `${ratio * 100}%`, background: barColor }} />
                 </div>
+                <div className="row-between" style={{ fontSize: 12 }}>
+                  <div>
+                    <div style={{ fontSize: 10, color: 'var(--muted)' }}>{T.estimatedShort}</div>
+                    <strong style={{ color: 'var(--mustard)' }}>{formatMoney(p.estimatedCents)}</strong>
+                  </div>
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: 10, color: 'var(--muted)' }}>{T.spent}</div>
+                    <strong style={{ color: barColor }}>{formatMoney(actualSpent)}</strong>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: 10, color: 'var(--muted)' }}>{remaining >= 0 ? T.remainingShort : T.overShort}</div>
+                    <strong style={{ color: remaining >= 0 ? 'var(--sage)' : 'var(--salmon)' }}>{formatMoney(Math.abs(remaining))}</strong>
+                  </div>
+                </div>
+                {linkedTxs.length > 0 && (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button
+                        className="chip"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setExpandedIds((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(p.id)) next.delete(p.id);
+                            else next.add(p.id);
+                            return next;
+                          });
+                        }}
+                      >
+                        {T.linkedCount(linkedTxs.length)} {isExp ? '▾' : '▸'}
+                      </button>
+                    </div>
+                    {isExp && (
+                      <div className="stack" style={{ gap: 4 }}>
+                        {linkedTxs.map((tx) => (
+                          <div key={tx.id} className="row-between" style={{ fontSize: 12, color: 'var(--muted)' }}>
+                            <span>{formatDateShort(tx.date)}{tx.note ? ` · ${tx.note}` : ''}</span>
+                            <strong style={{ color: 'var(--cream)' }}>{formatMoney(tx.amountCents)}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             );
           })}
@@ -1509,46 +1595,27 @@ function ForecastView({
 
       <button className="fab" onClick={() => setNewPlannedOpen(true)}>+</button>
 
-      {newPlannedOpen && (
+      {(newPlannedOpen || editPlanned) && (
         <PlannedModal
+          existing={editPlanned}
           categories={data.categories.filter((c) => c.type === 'EXPENSE')}
           cards={data.cards}
           onSave={(item) => {
             updateData((d) => {
-              const nextId = (d.plannedExpenses.reduce((m, p) => Math.max(m, p.id), 0) || 0) + 1;
-              return { ...d, plannedExpenses: [...d.plannedExpenses, { ...item, id: nextId }] };
+              if (item.id === 0) {
+                const nextId = (d.plannedExpenses.reduce((m, p) => Math.max(m, p.id), 0) || 0) + 1;
+                return { ...d, plannedExpenses: [...d.plannedExpenses, { ...item, id: nextId }] };
+              }
+              return { ...d, plannedExpenses: d.plannedExpenses.map((p) => (p.id === item.id ? item : p)) };
             });
             setNewPlannedOpen(false);
+            setEditPlanned(null);
           }}
-          onClose={() => setNewPlannedOpen(false)}
-        />
-      )}
-
-      {confirming && (
-        <ConfirmPlannedModal
-          item={confirming}
-          onConfirm={(exactCents, date) => {
-            updateData((d) => {
-              const nextId = (d.transactions.reduce((m, t) => Math.max(m, t.id), 0) || 0) + 1;
-              const newTx: TransactionItem = {
-                id: nextId,
-                amountCents: exactCents,
-                type: 'EXPENSE',
-                categoryId: confirming.categoryId,
-                date,
-                note: confirming.note ? `${confirming.title} · ${confirming.note}` : confirming.title,
-                paymentMethod: confirming.paymentMethod,
-                cardId: confirming.cardId ?? null,
-              };
-              return {
-                ...d,
-                transactions: [...d.transactions, newTx],
-                plannedExpenses: d.plannedExpenses.filter((x) => x.id !== confirming.id),
-              };
-            });
-            setConfirming(null);
+          onDelete={(id) => {
+            updateData((d) => ({ ...d, plannedExpenses: d.plannedExpenses.filter((x) => x.id !== id) }));
+            setEditPlanned(null);
           }}
-          onClose={() => setConfirming(null)}
+          onClose={() => { setNewPlannedOpen(false); setEditPlanned(null); }}
         />
       )}
     </div>
@@ -1968,6 +2035,7 @@ function TxModal({
   categories,
   cards,
   budgets,
+  plannedExpenses,
   onCreateBudget,
   onSave,
   onDelete,
@@ -1977,6 +2045,7 @@ function TxModal({
   categories: CategoryItem[];
   cards: CardAccountItem[];
   budgets?: BudgetItem[];
+  plannedExpenses?: PlannedExpenseItem[];
   onCreateBudget?: (catId: number, ym: string, limitCents: number) => void;
   onSave: (item: TransactionItem) => void;
   onDelete: (id: number) => void;
@@ -1990,6 +2059,7 @@ function TxModal({
   const [note, setNote] = useState(existing?.note ?? '');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(existing?.paymentMethod ?? 'CARD');
   const [cardId, setCardId] = useState<number | null>(existing?.cardId ?? cards[0]?.id ?? null);
+  const [plannedExpenseId, setPlannedExpenseId] = useState<number | null>(existing?.plannedExpenseId ?? null);
   const [missingEnvPrompt, setMissingEnvPrompt] = useState(false);
   const [envLimit, setEnvLimit] = useState('');
 
@@ -2027,6 +2097,45 @@ function TxModal({
         </select>
       )}
       <input className="input" placeholder={T.note} value={note} onChange={(e) => setNote(e.target.value)} />
+      {type === 'EXPENSE' && (plannedExpenses ?? []).filter((p) => !p.dismissed).length > 0 && (
+        <div className="stack" style={{ gap: 6 }}>
+          <label className="row-between" style={{ fontSize: 13 }}>
+            <div>
+              <div style={{ fontWeight: 700 }}>{T.txIsPlanned}</div>
+              <div style={{ fontSize: 11, color: 'var(--muted)' }}>{T.txIsPlannedHint}</div>
+            </div>
+            <input
+              type="checkbox"
+              checked={plannedExpenseId != null}
+              onChange={(e) => {
+                const activeList = (plannedExpenses ?? []).filter((p) => !p.dismissed);
+                if (e.target.checked && activeList.length > 0) {
+                  setPlannedExpenseId(activeList[0].id);
+                  if (!cur) setCatId(activeList[0].categoryId);
+                } else {
+                  setPlannedExpenseId(null);
+                }
+              }}
+            />
+          </label>
+          {plannedExpenseId != null && (
+            <select
+              className="input"
+              value={plannedExpenseId}
+              onChange={(e) => {
+                const id = Number(e.target.value);
+                setPlannedExpenseId(id);
+                const picked = (plannedExpenses ?? []).find((p) => p.id === id);
+                if (picked && !cur) setCatId(picked.categoryId);
+              }}
+            >
+              {(plannedExpenses ?? []).filter((p) => !p.dismissed).map((p) => (
+                <option key={p.id} value={p.id}>{p.title} ({formatMoney(p.estimatedCents)})</option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
       <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       <button
         className="btn-primary"
@@ -2052,6 +2161,7 @@ function TxModal({
             recurringId: cur?.recurringId ?? null,
             paymentMethod,
             cardId: paymentMethod === 'CARD' ? cardId : null,
+            plannedExpenseId: type === 'EXPENSE' ? plannedExpenseId : null,
           });
         }}
       >
@@ -2085,6 +2195,7 @@ function TxModal({
                   recurringId: cur?.recurringId ?? null,
                   paymentMethod: 'CASH',
                   cardId: null,
+                  plannedExpenseId: type === 'EXPENSE' ? plannedExpenseId : null,
                 });
               }}
             >
@@ -2352,25 +2463,29 @@ function CardModal({
 }
 
 function PlannedModal({
+  existing,
   categories,
   cards,
   onSave,
+  onDelete,
   onClose,
 }: {
+  existing: PlannedExpenseItem | null;
   categories: CategoryItem[];
   cards: CardAccountItem[];
   onSave: (item: PlannedExpenseItem) => void;
+  onDelete?: (id: number) => void;
   onClose: () => void;
 }) {
-  const [title, setTitle] = useState('');
-  const [amount, setAmount] = useState('');
-  const [catId, setCatId] = useState(categories[0]?.id ?? 11);
-  const [date, setDate] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CARD');
-  const [cardId, setCardId] = useState<number | null>(cards[0]?.id ?? null);
+  const [title, setTitle] = useState(existing?.title ?? '');
+  const [amount, setAmount] = useState(existing ? toInputText(existing.estimatedCents) : '');
+  const [catId, setCatId] = useState(existing?.categoryId ?? categories[0]?.id ?? 11);
+  const [date, setDate] = useState(existing?.plannedDate != null ? dateToIso(existing.plannedDate) : '');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(existing?.paymentMethod ?? 'CARD');
+  const [cardId, setCardId] = useState<number | null>(existing?.cardId ?? cards[0]?.id ?? null);
 
   return (
-    <Modal title={T.newPlanned} onClose={onClose}>
+    <Modal title={existing ? T.editPlanned : T.newPlanned} onClose={onClose}>
       <input className="input" placeholder={T.nameLabel} value={title} onChange={(e) => setTitle(e.target.value)} />
       <input className="input" inputMode="decimal" placeholder={T.estimatedAmount} value={amount} onChange={(e) => setAmount(filterNumericInput(e.target.value))} />
       <select className="input" value={catId} onChange={(e) => setCatId(Number(e.target.value))}>
@@ -2393,51 +2508,21 @@ function PlannedModal({
           const cents = parseToCents(amount);
           if (!title.trim() || !cents) return;
           onSave({
-            id: 0,
+            id: existing?.id ?? 0,
             title: title.trim(),
             estimatedCents: cents,
             categoryId: catId,
             plannedDate: date ? isoToEpochDay(date) : null,
             paymentMethod,
             cardId: paymentMethod === 'CARD' ? cardId : null,
-            note: '',
+            note: existing?.note ?? '',
             dismissed: false,
           });
         }}
       >
         {T.save}
       </button>
-      <button className="btn-outline" onClick={onClose}>{T.cancel}</button>
-    </Modal>
-  );
-}
-
-function ConfirmPlannedModal({
-  item,
-  onConfirm,
-  onClose,
-}: {
-  item: PlannedExpenseItem;
-  onConfirm: (exactCents: number, date: number) => void;
-  onClose: () => void;
-}) {
-  const [amount, setAmount] = useState(toInputText(item.estimatedCents));
-  const [date, setDate] = useState(dateToIso(todayEpochDay()));
-
-  return (
-    <Modal title={`${T.confirmExpense}: ${item.title}`} onClose={onClose}>
-      <input className="input" inputMode="decimal" placeholder={T.exactAmount} value={amount} onChange={(e) => setAmount(filterNumericInput(e.target.value))} />
-      <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      <button
-        className="btn-primary"
-        onClick={() => {
-          const cents = parseToCents(amount);
-          if (!cents) return;
-          onConfirm(cents, isoToEpochDay(date));
-        }}
-      >
-        {T.confirm}
-      </button>
+      {existing && onDelete && <button className="btn-outline" style={{ color: 'var(--salmon)' }} onClick={() => onDelete(existing.id)}>{T.delete}</button>}
       <button className="btn-outline" onClick={onClose}>{T.cancel}</button>
     </Modal>
   );

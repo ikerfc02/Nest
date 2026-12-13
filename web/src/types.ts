@@ -27,6 +27,7 @@ export interface TransactionItem {
   recurringId?: number | null;
   paymentMethod?: PaymentMethod;
   cardId?: number | null;
+  plannedExpenseId?: number | null;
 }
 
 /** Recurring rule template. */

@@ -261,7 +261,7 @@ interface SavingsDao {
         CardAccount::class,
         PlannedExpense::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -398,6 +398,12 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE transactions ADD COLUMN plannedExpenseId INTEGER")
+            }
+        }
+
         private fun seedBuiltInCategories(db: SupportSQLiteDatabase) {
             Category.entries.forEach { cat ->
                 db.execSQL(
@@ -409,7 +415,7 @@ abstract class AppDatabase : RoomDatabase() {
         /** Builds the on-device database file `cuentas_casa.db`. */
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "cuentas_casa.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .addCallback(
                     object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {

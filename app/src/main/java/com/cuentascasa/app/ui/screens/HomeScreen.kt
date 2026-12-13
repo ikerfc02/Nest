@@ -264,6 +264,78 @@ fun HomeScreen(
             }
         }
 
+        // Master bank / cards envelope
+        val bankOverBudget = totalCardsBudgetCents > 0L && monthCardExpenseCents > totalCardsBudgetCents
+        val bankRefCents = if (totalCardsBudgetCents > 0L) totalCardsBudgetCents.coerceAtLeast(1L) else (totalCardsBalanceCents + monthCardExpenseCents).coerceAtLeast(1L)
+        val bankSpentRatio = (monthCardExpenseCents.toFloat() / bankRefCents).coerceIn(0f, 1f)
+        val bankDailyAllowance = if (totalCardsBudgetCents > 0L) (totalCardsBudgetCents - monthCardExpenseCents).coerceAtLeast(0L) / daysLeft else totalCardsBalanceCents.coerceAtLeast(0L) / daysLeft
+        val bankAheadOfPace = isCurrentMonth && bankSpentRatio > dayMarker
+        EnvelopeSurface(
+            backgroundColor = if (bankOverBudget) AppColors.Salmon else AppColors.Sage,
+            flapHeight = 24.dp,
+            bottomCorner = 24.dp,
+        ) {
+            Text(
+                stringResource(R.string.home_master_bank).uppercase(),
+                color = AppColors.EnvelopeInk.copy(alpha = 0.75f),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                Money.format(totalCardsBalanceCents),
+                color = AppColors.EnvelopeInk,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            )
+            val bankSubtitle = if (totalCardsBudgetCents > 0L) {
+                stringResource(R.string.home_master_budget_sub, Money.format(totalCardsBudgetCents), Money.format(monthCardExpenseCents))
+            } else {
+                stringResource(R.string.home_master_bank_no_budget, Money.format(monthCardExpenseCents))
+            }
+            Text(
+                bankSubtitle,
+                color = AppColors.EnvelopeInk.copy(alpha = 0.78f),
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            )
+            EnvelopeProgressTrack(progress = bankSpentRatio, dayMarker = dayMarker)
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    stringResource(R.string.home_spent_pct, (bankSpentRatio * 100).toInt()),
+                    color = AppColors.EnvelopeInk, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                )
+                if (isCurrentMonth) {
+                    Text(
+                        stringResource(R.string.home_daily_left, Money.format(bankDailyAllowance)),
+                        color = AppColors.EnvelopeInk, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            if (isCurrentMonth && totalCardsBudgetCents > 0L) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.13f))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        stringResource(if (bankAheadOfPace) R.string.home_pace_warn else R.string.home_pace_ok),
+                        color = AppColors.EnvelopeInk, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(R.string.home_cards_spent_vs_budget, Money.format(monthCardExpenseCents), Money.format(totalCardsBudgetCents)),
+                        color = AppColors.EnvelopeInk, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
         // Day strip of the month
         Column {
             MonthDayStrip(daysInMonth = daysInMonth, todayDay = todayDay, spentDays = spentDays)

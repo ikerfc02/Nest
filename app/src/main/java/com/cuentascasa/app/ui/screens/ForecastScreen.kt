@@ -87,7 +87,7 @@ fun ForecastScreen(viewModel: MainViewModel) {
     val plannedTotal = planned.sumOf { it.estimatedCents }
 
     var showNewPlanned by remember { mutableStateOf(false) }
-    var confirmingItem by remember { mutableStateOf<PlannedExpense?>(null) }
+    var editingPlanned by remember { mutableStateOf<PlannedExpense?>(null) }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -135,9 +135,17 @@ fun ForecastScreen(viewModel: MainViewModel) {
                                 )
                             }
                         }
-                        if (plannedTotal > 0) {
+                        val plannedActualTotal = planned.sumOf { p ->
+                            all.filter { it.plannedExpenseId == p.id }.sumOf { it.amountCents }
+                        }
+                        if (plannedTotal > 0 || plannedActualTotal > 0) {
                             Text(
-                                stringResource(R.string.forecast_planned_extra, Money.format(plannedTotal)),
+                                stringResource(
+                                    R.string.forecast_planned_summary_line,
+                                    Money.format(plannedTotal),
+                                    Money.format(plannedActualTotal),
+                                    Money.format((plannedTotal - plannedActualTotal).coerceAtLeast(0L)),
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = AppColors.Mustard,
                             )
@@ -165,8 +173,17 @@ fun ForecastScreen(viewModel: MainViewModel) {
             } else {
                 items(planned, key = { it.id }) { item ->
                     val cat = catMap[item.categoryId]
+                    val linkedTxs = remember(all, item.id) {
+                        all.filter { it.plannedExpenseId == item.id }.sortedByDescending { it.date }
+                    }
+                    val actualSpent = linkedTxs.sumOf { it.amountCents }
+                    val remaining = item.estimatedCents - actualSpent
+                    val ratio = if (item.estimatedCents > 0) (actualSpent.toFloat() / item.estimatedCents).coerceIn(0f, 1f) else 0f
+                    val barColor = if (actualSpent > item.estimatedCents) AppColors.Salmon else AppColors.Purple
+                    var expanded by remember(item.id) { mutableStateOf(false) }
+
                     Card(
-                        Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth().clickable { editingPlanned = item },
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(containerColor = AppColors.Surface),
                     ) {
@@ -188,19 +205,50 @@ fun ForecastScreen(viewModel: MainViewModel) {
                                     }
                                 }
                                 Text(
-                                    "~${Money.format(item.estimatedCents)}",
+                                    Money.format(item.estimatedCents),
                                     fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = AppColors.Mustard,
                                 )
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(
-                                    onClick = { viewModel.dismissPlannedExpense(item) },
-                                    modifier = Modifier.weight(1f),
-                                ) { Text(stringResource(R.string.forecast_dismiss)) }
-                                com.cuentascasa.app.ui.theme.Button(
-                                    onClick = { confirmingItem = item },
-                                    modifier = Modifier.weight(1f),
-                                ) { Text(stringResource(R.string.forecast_confirm)) }
+                            Box(
+                                Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(AppColors.SurfaceHigh),
+                            ) {
+                                Box(Modifier.fillMaxWidth(ratio).height(8.dp).clip(RoundedCornerShape(4.dp)).background(barColor))
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column {
+                                    Text(stringResource(R.string.forecast_estimated_short), style = MaterialTheme.typography.labelSmall, color = AppColors.Muted)
+                                    Text(Money.format(item.estimatedCents), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AppColors.Mustard)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(stringResource(R.string.forecast_spent), style = MaterialTheme.typography.labelSmall, color = AppColors.Muted)
+                                    Text(Money.format(actualSpent), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = barColor)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(stringResource(if (remaining >= 0) R.string.forecast_remaining_short else R.string.forecast_over_short), style = MaterialTheme.typography.labelSmall, color = AppColors.Muted)
+                                    Text(
+                                        Money.format(kotlin.math.abs(remaining)),
+                                        fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                                        color = if (remaining >= 0) AppColors.Sage else AppColors.Salmon,
+                                    )
+                                }
+                            }
+                            if (linkedTxs.isNotEmpty()) {
+                                TextButton(onClick = { expanded = !expanded }, modifier = Modifier.align(Alignment.End)) {
+                                    Text(stringResource(R.string.forecast_linked_count, linkedTxs.size) + if (expanded) " ▾" else " ▸", color = AppColors.Purple)
+                                }
+                                if (expanded) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        linkedTxs.forEach { tx ->
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text(
+                                                    "${formatDate(tx.localDate)}${if (tx.note.isNotBlank()) " · ${tx.note}" else ""}",
+                                                    style = MaterialTheme.typography.bodySmall, color = AppColors.Muted,
+                                                )
+                                                Text(Money.format(tx.amountCents), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -258,46 +306,44 @@ fun ForecastScreen(viewModel: MainViewModel) {
         AddFab(onClick = { showNewPlanned = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp))
     }
 
-    if (showNewPlanned) {
-        NewPlannedExpenseDialog(
+    if (showNewPlanned || editingPlanned != null) {
+        PlannedExpenseDialog(
+            existing = editingPlanned,
             expenseCategories = categories.filter { it.type == TransactionType.EXPENSE },
             cards = cards,
-            onSave = { item -> viewModel.savePlannedExpense(item); showNewPlanned = false },
-            onDismiss = { showNewPlanned = false },
-        )
-    }
-
-    confirmingItem?.let { item ->
-        ConfirmPlannedDialog(
-            item = item,
-            cards = cards,
-            onConfirm = { exactCents, date, pm, cardId ->
-                viewModel.confirmPlannedExpense(item, exactCents, date, pm, cardId)
-                confirmingItem = null
+            onSave = { item ->
+                viewModel.savePlannedExpense(item)
+                showNewPlanned = false
+                editingPlanned = null
             },
-            onDismiss = { confirmingItem = null },
+            onDelete = editingPlanned?.let { current ->
+                { viewModel.dismissPlannedExpense(current); editingPlanned = null }
+            },
+            onDismiss = { showNewPlanned = false; editingPlanned = null },
         )
     }
 }
 
 @Composable
-private fun NewPlannedExpenseDialog(
+private fun PlannedExpenseDialog(
+    existing: PlannedExpense?,
     expenseCategories: List<CategoryEntity>,
     cards: List<CardAccount>,
     onSave: (PlannedExpense) -> Unit,
+    onDelete: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
-    var title by remember { mutableStateOf("") }
-    var amountText by remember { mutableStateOf("") }
-    var categoryId by remember { mutableLongStateOf(expenseCategories.firstOrNull()?.id ?: Category.OTHER_EXPENSE.stableId) }
-    var targetDate by remember { mutableStateOf<LocalDate?>(null) }
-    var paymentMethod by remember { mutableStateOf(PaymentMethod.CASH) }
-    var cardId by remember { mutableStateOf<Long?>(cards.firstOrNull()?.id) }
+    var title by remember(existing) { mutableStateOf(existing?.title ?: "") }
+    var amountText by remember(existing) { mutableStateOf(existing?.let { Money.toInputText(it.estimatedCents) } ?: "") }
+    var categoryId by remember(existing) { mutableLongStateOf(existing?.categoryId ?: expenseCategories.firstOrNull()?.id ?: Category.OTHER_EXPENSE.stableId) }
+    var targetDate by remember(existing) { mutableStateOf(existing?.targetDate?.let { LocalDate.ofEpochDay(it) }) }
+    var paymentMethod by remember(existing) { mutableStateOf(existing?.paymentMethod ?: PaymentMethod.CARD) }
+    var cardId by remember(existing) { mutableStateOf(existing?.cardId ?: cards.firstOrNull()?.id) }
     var error by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.forecast_new_title)) },
+        title = { Text(stringResource(if (existing == null) R.string.forecast_new_title else R.string.forecast_edit_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -350,6 +396,7 @@ private fun NewPlannedExpenseDialog(
                 } else {
                     onSave(
                         PlannedExpense(
+                            id = existing?.id ?: 0L,
                             title = title.trim(),
                             estimatedCents = cents,
                             categoryId = categoryId,
@@ -361,55 +408,13 @@ private fun NewPlannedExpenseDialog(
                 }
             }) { Text(stringResource(R.string.action_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
-}
-
-@Composable
-private fun ConfirmPlannedDialog(
-    item: PlannedExpense,
-    cards: List<CardAccount>,
-    onConfirm: (Long, LocalDate, PaymentMethod, Long?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var amountText by remember(item.id) { mutableStateOf(Money.toInputText(item.estimatedCents)) }
-    var date by remember(item.id) { mutableStateOf(item.targetDate?.let { LocalDate.ofEpochDay(it) } ?: LocalDate.now()) }
-    var paymentMethod by remember(item.id) { mutableStateOf(item.paymentMethod) }
-    var cardId by remember(item.id) { mutableStateOf(item.cardId ?: cards.firstOrNull()?.id) }
-    var error by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.forecast_confirm_title, item.title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = Money.filterNumericInput(it); error = false },
-                    label = { Text(stringResource(R.string.forecast_exact_amount)) },
-                    suffix = { Text("€") },
-                    isError = error,
-                    supportingText = if (error) ({ Text(stringResource(R.string.error_amount)) }) else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                DateField(label = stringResource(R.string.field_date), date = date, onDateSelected = { date = it })
-                PaymentMethodSelector(
-                    paymentMethod = paymentMethod,
-                    cardId = cardId,
-                    cards = cards,
-                    onMethodChange = { paymentMethod = it },
-                    onCardChange = { cardId = it },
-                )
+        dismissButton = {
+            Row {
+                if (existing != null && onDelete != null) {
+                    TextButton(onClick = onDelete) { Text(stringResource(R.string.action_delete), color = AppColors.Salmon) }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
             }
         },
-        confirmButton = {
-            TextButton(onClick = {
-                val cents = Money.parseToCents(amountText)
-                if (cents == null) error = true else onConfirm(cents, date, paymentMethod, cardId)
-            }) { Text(stringResource(R.string.action_save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

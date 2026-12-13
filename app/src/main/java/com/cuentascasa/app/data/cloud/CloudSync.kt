@@ -227,6 +227,7 @@ class CloudSync(context: Context) {
                 "recurringId" to t.recurringId,
                 "paymentMethod" to t.paymentMethod,
                 "cardId" to t.cardId,
+                "plannedExpenseId" to t.plannedExpenseId,
             )
         },
         "recurringRules" to data.recurringRules.map { r ->
@@ -309,6 +310,7 @@ class CloudSync(context: Context) {
                 recurringId = (m["recurringId"] as? Number)?.toLong(),
                 paymentMethod = (m["paymentMethod"] as? String) ?: "CASH",
                 cardId = (m["cardId"] as? Number)?.toLong(),
+                plannedExpenseId = (m["plannedExpenseId"] as? Number)?.toLong(),
             )
         }
         val rules = (map["recurringRules"] as? List<Map<String, Any?>>).orEmpty().map { m ->
