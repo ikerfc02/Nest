@@ -1,0 +1,14 @@
+*.iml
+.gradle/
+local.properties
+.idea/
+build/
+.DS_Store
+captures/
+.externalNativeBuild
+.cxx
+.env
+web/.env
+web/dist/
+web/node_modules/
+app/google-services.json

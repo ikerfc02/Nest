@@ -1,0 +1,6 @@
+{
+    "apkUrl":  "https://appdistribution.firebase.google.com/testerapps/1:853285225249:android:4d020b7573facb0d61f460/releases/2pa4sdc595000?utm_source=firebase-tools",
+    "versionCode":  7,
+    "versionName":  "0.2.5",
+    "notes":  "v0.2.5: gastos fijos sin fecha/estimados desde Movimientos y solo números en importes"
+}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="new_expense"
+        android:shortcutLongLabel="@string/shortcut_new_expense"
+        android:shortcutShortLabel="@string/shortcut_new_expense">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.cuentascasa.app.MainActivity"
+            android:targetPackage="com.cuentascasa.app">
+            <extra
+                android:name="open_route"
+                android:value="transaction/0" />
+        </intent>
+    </shortcut>
+</shortcuts>

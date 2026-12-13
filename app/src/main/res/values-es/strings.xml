@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nest</string>
+
+    <string name="nav_home">Mes</string>
+    <string name="nav_transactions">Movs</string>
+    <string name="nav_recurring">Fijos</string>
+    <string name="nav_closings">Cierres</string>
+    <string name="nav_settings">Ajustes</string>
+
+    <string name="action_add">Añadir</string>
+    <string name="action_back">Atrás</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_ok">Aceptar</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_next_month">Mes siguiente</string>
+    <string name="action_previous_month">Mes anterior</string>
+
+    <string name="type_expense">Gasto</string>
+    <string name="type_income">Ingreso</string>
+
+    <string name="cat_housing">Vivienda (alquiler / hipoteca)</string>
+    <string name="cat_electricity">Luz</string>
+    <string name="cat_water">Agua</string>
+    <string name="cat_gas">Gas</string>
+    <string name="cat_internet_phone">Internet y teléfono</string>
+    <string name="cat_groceries">Alimentación</string>
+    <string name="cat_transport">Transporte</string>
+    <string name="cat_leisure">Ocio</string>
+    <string name="cat_health">Salud</string>
+    <string name="cat_shopping">Compras</string>
+    <string name="cat_other_expense">Otros gastos</string>
+    <string name="cat_salary">Nómina</string>
+    <string name="cat_other_income">Otros ingresos</string>
+
+    <string name="freq_weekly">Semanal</string>
+    <string name="freq_monthly">Mensual</string>
+    <string name="freq_bimonthly">Cada 2 meses</string>
+    <string name="freq_quarterly">Cada 3 meses</string>
+    <string name="freq_yearly">Anual</string>
+
+    <string name="home_month_range">del 1 al %1$d</string>
+    <string name="home_month_range_today">del 1 al %1$d · hoy es día %2$d</string>
+    <string name="home_master_budget">Te quedan del presupuesto</string>
+    <string name="home_master_general">Sobre general · lo que tienes</string>
+    <string name="home_master_budget_sub">de %1$s presupuestados · gastado %2$s</string>
+    <string name="home_master_general_sub">este mes has gastado %1$s (%2$d%% de lo que tenías)</string>
+    <string name="home_spent_pct">gastado %1$d%%</string>
+    <string name="home_today_pct">hoy: día %1$d de %2$d</string>
+    <string name="home_pace_warn">⚠ Vas por delante del ritmo</string>
+    <string name="home_pace_ok">✔ Vas dentro de ritmo</string>
+    <string name="home_daily_left">%1$s / día</string>
+    <string name="home_envelopes">Tus sobres</string>
+    <string name="home_envelopes_hint">lo que queda en cada uno</string>
+    <string name="home_reorder">Ordenar</string>
+    <string name="home_reorder_done">Listo</string>
+    <string name="home_where_it_goes">Dónde se va</string>
+    <string name="home_by_category_hint">por categoría</string>
+    <string name="home_no_budgets_tip">💡 Crea presupuestos por categoría para convertir esta vista en sobres mensuales con límite.</string>
+    <string name="home_in">Ha entrado</string>
+    <string name="home_out">Ha salido</string>
+    <string name="home_month_balance">Balance del mes (entra − sale)</string>
+    <string name="home_forecast_title">Si sigues así</string>
+    <string name="home_forecast_sub">previsión a 6 meses</string>
+    <string name="home_forecast_eom">Saldo estimado a final de mes</string>
+
+    <string name="envelope_of">de %1$s</string>
+    <string name="envelope_of_rollover">de %1$s (%2$s ant.)</string>
+    <string name="envelope_almost">¡casi!</string>
+    <string name="envelope_over">¡pasado!</string>
+    <string name="envelope_new">+ Nuevo sobre</string>
+    <string name="envelope_pick_category">Elige una categoría</string>
+    <string name="envelope_configured">con límite</string>
+    <string name="envelope_limit_label">Presupuesto mensual</string>
+    <string name="envelope_rollover_label">Arrastrar saldo</string>
+    <string name="envelope_rollover_hint">Suma o resta lo sobrante de meses anteriores</string>
+
+    <string name="cat_add_button">+ Nueva categoría</string>
+    <string name="cat_new_title">Nueva categoría</string>
+    <string name="cat_edit_title">Editar categoría</string>
+    <string name="cat_name_label">Nombre</string>
+    <string name="cat_name_error">Introduce un nombre</string>
+    <string name="cat_color_label">Color</string>
+    <string name="settings_categories">Categorías</string>
+
+    <string name="closings_title">Cierres</string>
+    <string name="closings_tab_monthly">Mensual</string>
+    <string name="closings_tab_annual">Anual</string>
+    <string name="annual_net">Balance</string>
+    <string name="annual_empty">No hay gastos registrados este año.</string>
+    <string name="annual_total">Total</string>
+    <string name="annual_total_month">Total mes</string>
+    <string name="closings_saved_window">Ahorrado en los últimos %1$d meses</string>
+    <string name="closings_green_red">%1$d en verde · %2$d en rojo</string>
+    <string name="closings_in_progress">En curso</string>
+    <string name="closings_provisional">provisional</string>
+    <string name="closings_closed">Meses cerrados</string>
+    <string name="closings_in_vs_out">Ingresos · Gastos</string>
+    <string name="closings_budget_ref">Presup. %1$s</string>
+    <string name="closings_under">−%1$s bajo</string>
+    <string name="closings_exact">justo</string>
+    <string name="closings_over">+%1$s pasado</string>
+
+    <string name="transactions_empty">No hay movimientos este mes. Pulsa + para añadir uno.</string>
+    <string name="recurring_empty">No hay recurrentes. Añade recibos como alquiler, luz o tu nómina.</string>
+    <string name="recurring_next">próximo: %1$s</string>
+
+    <string name="title_new_transaction">Nuevo movimiento</string>
+    <string name="title_edit_transaction">Editar movimiento</string>
+    <string name="title_new_recurring">Nuevo recurrente</string>
+    <string name="title_edit_recurring">Editar recurrente</string>
+
+    <string name="field_amount">Importe</string>
+    <string name="field_category">Categoría</string>
+    <string name="field_note">Nota (opcional)</string>
+    <string name="field_date">Fecha</string>
+    <string name="field_first_date">Primera fecha</string>
+    <string name="field_frequency">Frecuencia</string>
+    <string name="field_end_date">Fecha de fin</string>
+    <string name="field_set_end_date">Establecer fecha de fin</string>
+    <string name="field_remove_end_date">Quitar fecha de fin</string>
+    <string name="error_amount">Introduce un importe mayor que 0</string>
+
+    <string name="settings_language">Idioma</string>
+    <string name="language_spanish">Español</string>
+    <string name="language_english">English</string>
+    <string name="settings_backup">Copia de seguridad</string>
+    <string name="settings_backup_hint">Exporta todos tus datos a un archivo para guardarlos o pasarlos a otro móvil, y luego impórtalos allí.</string>
+    <string name="settings_export">Exportar datos</string>
+    <string name="settings_import">Importar datos</string>
+    <string name="settings_currency_note">Todos los importes están en euros (EUR).</string>
+    <string name="import_confirm_title">¿Reemplazar los datos actuales?</string>
+    <string name="import_confirm_text">Al importar se reemplazan TODOS los datos guardados en la app por el contenido del archivo.</string>
+    <string name="msg_export_ok">Datos exportados</string>
+    <string name="msg_export_failed">No se pudo exportar</string>
+    <string name="msg_import_ok">Datos importados</string>
+    <string name="msg_import_failed">No se pudo importar: archivo no válido</string>
+
+    <string name="widget_description">Balance mensual, ingresos, gastos y presupuesto restante</string>
+    <string name="widget_budget_left">Presupuesto restante: %1$s</string>
+    <string name="widget_total_balance">Saldo total: %1$s</string>
+
+    <string name="settings_notifications">Notificaciones</string>
+    <string name="notif_channel_name">Recordatorios y resúmenes</string>
+    <string name="notif_channel_desc">Recordatorio semanal de gastos y resumen de fin de mes</string>
+    <string name="notif_monthly_setting_title">Resumen de fin de mes</string>
+    <string name="notif_monthly_setting_desc">El último día del mes te envía el balance, ingresos y gastos</string>
+    <string name="notif_weekly_setting_title">Recordatorio semanal</string>
+    <string name="notif_weekly_setting_desc">Cada domingo te recuerda añadir los posibles gastos de la semana</string>
+    <string name="notif_weekly_title">Repaso de la semana</string>
+    <string name="notif_weekly_body">¿Has tenido algún gasto esta semana? Pulsa para anotarlo en Nest.</string>
+    <string name="notif_monthly_title">Cierre de %1$s</string>
+    <string name="notif_monthly_body">Balance: %1$s · Entra: %2$s · Sale: %3$s</string>
+
+    <string name="recurring_envelope_create">Crear sobre con este importe</string>
+    <string name="recurring_envelope_create_hint">Reserva automáticamente este gasto en la pantalla inicial</string>
+    <string name="recurring_envelope_add">Sumar al sobre actual</string>
+    <string name="recurring_envelope_add_hint">Límite actual del sobre: %1$s</string>
+    <string name="field_active_months">Meses activos</string>
+
+    <string name="transactions_search_hint">Buscar nota o categoría…</string>
+    <string name="transactions_no_matches">Ningún movimiento coincide con el filtro.</string>
+    <string name="filter_all">Todos</string>
+    <string name="filter_all_categories">Todas las categorías</string>
+
+    <string name="home_pending_title">Pendiente este mes (%1$d)</string>
+    <string name="home_pending_hint">fijos programados</string>
+    <string name="home_savings_title">Huchas de ahorro</string>
+    <string name="home_savings_hint">pulsa + / − para mover</string>
+    <string name="savings_new">+ Nueva hucha</string>
+    <string name="savings_of">de %1$s</string>
+    <string name="savings_new_title">Nueva hucha</string>
+    <string name="savings_edit_title">Editar hucha</string>
+    <string name="savings_target_label">Objetivo</string>
+    <string name="savings_deposit_title">Meter en %1$s</string>
+    <string name="savings_withdraw_title">Sacar de %1$s</string>
+
+    <string name="settings_security">Seguridad</string>
+    <string name="settings_biometric_title">Bloqueo con huella / PIN</string>
+    <string name="settings_biometric_desc">Pide desbloquear el móvil al abrir la app</string>
+    <string name="settings_export_csv">Exportar CSV (Excel / Sheets)</string>
+    <string name="lock_subtitle">Desbloquea para ver tus cuentas</string>
+    <string name="lock_unlock_button">Desbloquear</string>
+
+    <string name="shortcut_new_expense">Nuevo gasto</string>
+    <string name="action_duplicate">Duplicar como nuevo</string>
+    <string name="field_receipt">Ticket / Factura</string>
+    <string name="receipt_attach">Adjuntar foto del ticket</string>
+    <string name="receipt_change">Cambiar foto</string>
+    <string name="receipt_remove">Quitar</string>
+    <string name="msg_budget_near">Ojo: te estás acercando al límite de este sobre (85%+)</string>
+    <string name="msg_budget_over">Aviso: has superado el límite de este sobre este mes</string>
+
+    <string name="settings_cloud">Cuenta y sincronización</string>
+    <string name="cloud_not_configured">Modo local (añade app/google-services.json de Firebase para sincronizar en tiempo real con la Web/iPhone).</string>
+    <string name="cloud_sign_in_hint">Inicia sesión con la misma cuenta que en Nest Web para sincronizar tus datos en tiempo real.</string>
+    <string name="cloud_email">Email</string>
+    <string name="cloud_password">Contraseña</string>
+    <string name="cloud_sign_in">Entrar</string>
+    <string name="cloud_sign_in_google">Entrar con Google</string>
+    <string name="cloud_google_sha_error">Para entrar con Google, añade la huella SHA-1 de tu Android en Firebase Console y actualiza google-services.json.</string>
+    <string name="cloud_register">Crear cuenta</string>
+    <string name="cloud_signed_in_as">Conectado como %1$s</string>
+    <string name="cloud_sync_now">Sincronizar</string>
+    <string name="cloud_sign_out">Cerrar sesión</string>
+
+    <string name="household_title">Hogar compartido</string>
+    <string name="household_hint">Enlaza otra cuenta con un código para compartir los mismos gastos, sobres y previsión.</string>
+    <string name="household_create">Crear hogar y generar código</string>
+    <string name="household_join_hint">Código de 6 letras</string>
+    <string name="household_join">Unirse</string>
+    <string name="household_code_label">Conectado al hogar · Código: %1$s</string>
+    <string name="household_leave">Salir del hogar compartido</string>
+
+    <string name="nav_forecast">Previsión</string>
+    <string name="payment_cash">Efectivo</string>
+    <string name="payment_card">Tarjeta</string>
+    <string name="pay_cash">Efectivo</string>
+    <string name="pay_card">Tarjeta</string>
+    <string name="field_card">Tarjeta bancaria</string>
+    <string name="action_add_card">Añadir tarjeta</string>
+    <string name="card_new_title">Nueva tarjeta</string>
+    <string name="card_edit_title">Editar tarjeta</string>
+    <string name="card_initial_balance">Saldo actual / inicial</string>
+    <string name="card_monthly_budget">Presupuesto mensual tarjeta</string>
+    <string name="settings_cards">Tarjetas bancarias</string>
+    <string name="settings_cards_empty">Todavía no has añadido tarjetas.</string>
+
+    <string name="home_net_worth">Patrimonio total</string>
+    <string name="home_cash_label">Efectivo</string>
+    <string name="home_cards_label">Tarjetas</string>
+    <string name="home_budget_short">Presup.: %1$s</string>
+    <string name="action_copy_prev_budgets">Copiar del mes anterior</string>
+
+    <string name="notif_budget_setting_title">Recordatorio de presupuestos</string>
+    <string name="notif_budget_setting_desc">Avisar a final de mes para crear los sobres del mes siguiente.</string>
+    <string name="notif_budget_title">Prepara los sobres de %1$s</string>
+    <string name="notif_budget_body">Aún no has creado los presupuestos del próximo mes. Toca para copiarlos o crearlos.</string>
+
+    <string name="forecast_expected_vs_spent">Esperado vs gastado</string>
+    <string name="forecast_expected">Esperado</string>
+    <string name="forecast_spent">Gastado</string>
+    <string name="forecast_planned_extra">Incluye %1$s en gastos previstos</string>
+    <string name="forecast_planned_title">Gastos previstos</string>
+    <string name="forecast_planned_hint">Gastos futuros con importe estimado y fecha opcional</string>
+    <string name="forecast_planned_empty">No hay gastos previstos. Añade uno con +.</string>
+    <string name="forecast_no_date">Sin fecha definida</string>
+    <string name="forecast_confirm">Confirmar</string>
+    <string name="forecast_dismiss">Desestimar</string>
+    <string name="forecast_new_title">Nuevo gasto previsto</string>
+    <string name="forecast_confirm_title">Confirmar gasto</string>
+    <string name="forecast_estimated_amount">Importe estimado</string>
+    <string name="forecast_exact_amount">Importe exacto pagado</string>
+    <string name="forecast_add_optional_date">Añadir fecha opcional</string>
+    <string name="forecast_remove_date">Quitar fecha</string>
+
+    <string name="settings_import_template">Importar desde Excel / Sheets</string>
+    <string name="template_import_hint">Pega filas copiadas (Día | Fecha | Descripción | Precio | Categoría) o elige un .csv.</string>
+    <string name="template_pick_file">Elegir archivo CSV / TSV</string>
+    <string name="template_paste_label">Pega las filas copiadas</string>
+    <string name="import_result_ok_title">Importación completada</string>
+    <string name="import_result_err_title">Error al importar</string>
+    <string name="import_result_ok_body">Se han importado: %1$d movimientos, %2$d presupuestos, %3$d gastos previstos y %4$d huchas.</string>
+    <string name="import_result_err_body">No se encontraron datos válidos en el archivo o texto seleccionado.</string>
+    <string name="settings_updates">Actualizaciones</string>
+    <string name="settings_current_version">Versión instalada: v%1$s</string>
+    <string name="settings_check_update">Comprobar actualización</string>
+    <string name="settings_checking_update">Comprobando…</string>
+    <string name="update_up_to_date_title">Aplicación actualizada</string>
+    <string name="update_up_to_date_body">Ya tienes la última versión instalada (v%1$s).</string>
+    <string name="update_available_title">Nueva versión disponible</string>
+    <string name="update_available_body">Está disponible la versión v%1$s.</string>
+    <string name="update_downloading">Descargando APK…</string>
+    <string name="update_install_now">Actualizar ahora</string>
+    <string name="update_error_title">Error al comprobar</string>
+    <string name="recurring_estimated_badge">Estimado / sin fecha</string>
+    <string name="recurring_estimated_label">Importe estimado</string>
+    <string name="recurring_estimated_hint">No se crea solo; añade el gasto real desde Movimientos</string>
+    <string name="transactions_estimated_fixed">Registrar gasto real de fijos estimados</string>
+</resources>
