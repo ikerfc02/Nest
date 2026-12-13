@@ -63,7 +63,7 @@ import {
   type TransactionType,
 } from './types';
 
-type Tab = 'home' | 'moves' | 'fixed' | 'forecast' | 'closings' | 'settings';
+type Tab = 'home' | 'moves' | 'fixed' | 'savings' | 'forecast' | 'closings' | 'settings';
 type ThemeMode = 'dark' | 'light';
 
 export function App() {
@@ -148,12 +148,13 @@ export function App() {
     return <LoginPage theme={theme} onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} onContinueLocal={() => setLocalBypass(true)} />;
   }
 
-  const navItems: [Tab, string][] = [
-    ['home', T.navHome],
-    ['moves', T.navMoves],
-    ['fixed', T.navFixed],
-    ['forecast', T.navForecast],
-    ['closings', T.navClosings],
+  const navItems: [Tab, string, string, string][] = [
+    ['home', T.navHome, T.navHome, '🏠'],
+    ['moves', T.navMoves, T.navMoves, '📋'],
+    ['fixed', T.navFixed, T.navFixed, '🔁'],
+    ['savings', T.navSavings, T.navSavings, '🐷'],
+    ['forecast', T.navForecast, T.navForecastShort, '📈'],
+    ['closings', T.navClosings, T.navClosings, '✅'],
   ];
 
   return (
@@ -165,9 +166,9 @@ export function App() {
             <strong style={{ fontSize: 20, fontWeight: 900, color: 'var(--purple)' }}>Nest</strong>
           </div>
           <div className="sidebar-nav">
-            {navItems.map(([id, label]) => (
+            {navItems.map(([id, label, , icon]) => (
               <button key={id} className={`side-btn ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
-                {label}
+                {icon} {label}
               </button>
             ))}
             <button className={`side-btn ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}>
@@ -219,6 +220,7 @@ export function App() {
           />
         )}
         {tab === 'fixed' && <FixedView data={data} catMap={catMap} preferDescTitle={preferDescTitle} updateData={updateData} />}
+        {tab === 'savings' && <SavingsView data={data} updateData={updateData} />}
         {tab === 'forecast' && (
           <ForecastView
             data={data}
@@ -254,9 +256,10 @@ export function App() {
 
       <nav className="bottom-nav">
         <div className="bottom-nav-inner">
-          {navItems.map(([id, label]) => (
+          {navItems.map(([id, , shortLabel, icon]) => (
             <button key={id} className={`nav-btn ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
-              {label}
+              <span style={{ fontSize: 15, lineHeight: 1 }}>{icon}</span>
+              <span>{shortLabel}</span>
             </button>
           ))}
         </div>
@@ -343,15 +346,12 @@ function HomeView({
   updateData: (fn: (d: NestData) => NestData) => void;
 }) {
   const [envOpen, setEnvOpen] = useState(true);
-  const [savingsOpen, setSavingsOpen] = useState(true);
   const [reordering, setReordering] = useState(false);
   const [pendingOpen, setPendingOpen] = useState(false);
 
   const [quickTxOpen, setQuickTxOpen] = useState(false);
   const [pickCatOpen, setPickCatOpen] = useState(false);
   const [editBudgetCatId, setEditBudgetCatId] = useState<number | null>(null);
-  const [editGoal, setEditGoal] = useState<SavingsGoalItem | 'new' | null>(null);
-  const [adjustGoal, setAdjustGoal] = useState<{ goal: SavingsGoalItem; deposit: boolean } | null>(null);
   const [editCard, setEditCard] = useState<CardAccountItem | 'new' | null>(null);
 
   const today = todayEpochDay();
@@ -398,14 +398,16 @@ function HomeView({
   const refDay = isCurrent ? today : endOfSelDay;
   const balEnd = currentBalance(data.transactions, endOfSelDay);
   const allocatedEnvelopes = budgets.reduce((s, b) => s + b.limitCents, 0);
-  const netWorth = totalNetWorthCents(data.cards, data.transactions, refDay);
+  const rawNetWorth = totalNetWorthCents(data.cards, data.transactions, refDay);
   const cashBal = cashBalanceCents(data.transactions, refDay);
-  const cardsBal = netWorth - cashBal - allocatedEnvelopes;
+  const cardsBal = rawNetWorth - cashBal - allocatedEnvelopes;
   const cardsBudgetTotal = data.cards.reduce((s, c) => s + c.monthlyBudgetCents, 0);
 
   const masterSpent = hasBudgets ? monthCashExpense : sum.expenseCents;
   const refCents = hasBudgets ? Math.max(1, totalBudget) : Math.max(1, balEnd + sum.expenseCents);
   const remCents = hasBudgets ? totalBudget - monthCashExpense : balEnd;
+  const cashShown = hasBudgets ? remCents : cashBal;
+  const netWorth = cardsBal + cashShown;
   const spentRatio = Math.min(1, Math.max(0, masterSpent / refCents));
   const dayMarker = isCurrent && todayDom ? todayDom / totalDays : selYear < todayYm.year || (selYear === todayYm.year && selMonth < todayYm.month) ? 1 : 0;
   const daysLeft = isCurrent && todayDom ? Math.max(1, totalDays - todayDom + 1) : totalDays;
@@ -685,38 +687,6 @@ function HomeView({
             </div>
           )}
 
-          <div className="row-between" style={{ cursor: 'pointer' }} onClick={() => setSavingsOpen((v) => !v)}>
-            <span style={{ fontWeight: 800, fontSize: 15 }}>{T.savingsTitle} {savingsOpen ? '▾' : '▸'}</span>
-            <span style={{ fontSize: 12, color: 'var(--muted)' }}>{T.savingsHint}</span>
-          </div>
-          {savingsOpen && (
-            <div className="grid2">
-              {data.savingsGoals.map((g) => {
-                const ratio = Math.min(1, Math.max(0, g.savedCents / Math.max(1, g.targetCents)));
-                return (
-                  <div
-                    key={g.id}
-                    className="hucha-card"
-                    style={{ background: colorHexToCss(g.colorHex) }}
-                    onClick={() => setEditGoal(g)}
-                  >
-                    <div style={{ fontWeight: 800, fontSize: 13 }}>{g.name}</div>
-                    <div style={{ fontSize: 11, opacity: 0.72 }}>{T.of(formatMoney(g.targetCents))}</div>
-                    <div style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>{formatMoney(g.savedCents)}</div>
-                    <div className="mini-bar"><div style={{ width: `${ratio * 100}%` }} /></div>
-                    <div className="hucha-btns">
-                      <button onClick={(e) => { e.stopPropagation(); setAdjustGoal({ goal: g, deposit: false }); }}>−</button>
-                      <button onClick={(e) => { e.stopPropagation(); setAdjustGoal({ goal: g, deposit: true }); }}>+</button>
-                    </div>
-                  </div>
-                );
-              })}
-              <div className="card-dashed" style={{ minHeight: 116 }} onClick={() => setEditGoal('new')}>
-                {T.newGoal}
-              </div>
-            </div>
-          )}
-
           <div className="card stack" style={{ gap: 10 }}>
             <div className="row-between">
               <strong style={{ fontSize: 15 }}>{T.netWorth}</strong>
@@ -725,7 +695,7 @@ function HomeView({
             <div className="grid2">
               <div style={{ background: 'var(--surface-high)', borderRadius: 12, padding: 10 }}>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>💵 {T.cash}</div>
-                <div style={{ fontWeight: 800, fontSize: 15 }}>{formatMoney(cashBal)}</div>
+                <div style={{ fontWeight: 800, fontSize: 15 }}>{formatMoney(cashShown)}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>{T.budgetShort(formatMoney(totalBudget))}</div>
               </div>
               <div style={{ background: 'var(--surface-high)', borderRadius: 12, padding: 10 }}>
@@ -888,44 +858,6 @@ function HomeView({
             setEditBudgetCatId(null);
           }}
           onClose={() => setEditBudgetCatId(null)}
-        />
-      )}
-
-      {editGoal && (
-        <GoalModal
-          existing={editGoal === 'new' ? null : editGoal}
-          onSave={(goal) => {
-            updateData((d) => {
-              if (goal.id === 0) {
-                const nextId = (d.savingsGoals.reduce((m, g) => Math.max(m, g.id), 0) || 0) + 1;
-                return { ...d, savingsGoals: [...d.savingsGoals, { ...goal, id: nextId }] };
-              }
-              return { ...d, savingsGoals: d.savingsGoals.map((g) => (g.id === goal.id ? goal : g)) };
-            });
-            setEditGoal(null);
-          }}
-          onDelete={(id) => {
-            updateData((d) => ({ ...d, savingsGoals: d.savingsGoals.filter((g) => g.id !== id) }));
-            setEditGoal(null);
-          }}
-          onClose={() => setEditGoal(null)}
-        />
-      )}
-
-      {adjustGoal && (
-        <AdjustModal
-          title={adjustGoal.deposit ? T.depositTitle(adjustGoal.goal.name) : T.withdrawTitle(adjustGoal.goal.name)}
-          onConfirm={(cents) => {
-            const delta = adjustGoal.deposit ? cents : -cents;
-            updateData((d) => ({
-              ...d,
-              savingsGoals: d.savingsGoals.map((g) =>
-                g.id === adjustGoal.goal.id ? { ...g, savedCents: Math.max(0, g.savedCents + delta) } : g,
-              ),
-            }));
-            setAdjustGoal(null);
-          }}
-          onClose={() => setAdjustGoal(null)}
         />
       )}
     </div>
@@ -1388,6 +1320,100 @@ function ClosingsView({ data, catMap }: { data: NestData; catMap: Map<number, Ca
             </div>
           )}
         </>
+      )}
+    </div>
+  );
+}
+
+function SavingsView({
+  data,
+  updateData,
+}: {
+  data: NestData;
+  updateData: (fn: (d: NestData) => NestData) => void;
+}) {
+  const [editGoal, setEditGoal] = useState<SavingsGoalItem | 'new' | null>(null);
+  const [adjustGoal, setAdjustGoal] = useState<{ goal: SavingsGoalItem; deposit: boolean } | null>(null);
+  const totalSaved = data.savingsGoals.reduce((s, g) => s + g.savedCents, 0);
+  const totalTarget = data.savingsGoals.reduce((s, g) => s + g.targetCents, 0);
+
+  return (
+    <div className="stack">
+      <div style={{ fontSize: 24, fontWeight: 800 }}>{T.savingsTitle}</div>
+      <div className="card row-between">
+        <div>
+          <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.savingsTotalSaved}</div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--sage)' }}>{formatMoney(totalSaved)}</div>
+        </div>
+        <div style={{ textAlign: 'right' }}>
+          <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.targetLabel}</div>
+          <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--purple)' }}>{formatMoney(totalTarget)}</div>
+        </div>
+      </div>
+      <div className="grid2">
+        {data.savingsGoals.map((g) => {
+          const ratio = Math.min(1, Math.max(0, g.savedCents / Math.max(1, g.targetCents)));
+          return (
+            <div
+              key={g.id}
+              className="hucha-card"
+              style={{ background: colorHexToCss(g.colorHex) }}
+              onClick={() => setEditGoal(g)}
+            >
+              <div style={{ fontWeight: 800, fontSize: 13 }}>{g.name}</div>
+              <div style={{ fontSize: 11, opacity: 0.72 }}>{T.of(formatMoney(g.targetCents))}</div>
+              <div style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>{formatMoney(g.savedCents)}</div>
+              <div className="mini-bar"><div style={{ width: `${ratio * 100}%` }} /></div>
+              <div className="hucha-btns">
+                <button onClick={(e) => { e.stopPropagation(); setAdjustGoal({ goal: g, deposit: false }); }}>−</button>
+                <button onClick={(e) => { e.stopPropagation(); setAdjustGoal({ goal: g, deposit: true }); }}>+</button>
+              </div>
+            </div>
+          );
+        })}
+        <div className="card-dashed" style={{ minHeight: 116 }} onClick={() => setEditGoal('new')}>
+          {T.newGoal}
+        </div>
+      </div>
+
+      <button className="fab" onClick={() => setEditGoal('new')}>+</button>
+
+      {editGoal && (
+        <GoalModal
+          existing={editGoal === 'new' ? null : editGoal}
+          onSave={(goal) => {
+            updateData((d) => {
+              if (goal.id === 0) {
+                const nextId = (d.savingsGoals.reduce((m, g) => Math.max(m, g.id), 0) || 0) + 1;
+                return { ...d, savingsGoals: [...d.savingsGoals, { ...goal, id: nextId }] };
+              }
+              return { ...d, savingsGoals: d.savingsGoals.map((g) => (g.id === goal.id ? goal : g)) };
+            });
+            setEditGoal(null);
+          }}
+          onDelete={(id) => {
+            updateData((d) => ({ ...d, savingsGoals: d.savingsGoals.filter((g) => g.id !== id) }));
+            setEditGoal(null);
+          }}
+          onClose={() => setEditGoal(null)}
+        />
+      )}
+
+      {adjustGoal && (
+        <AdjustModal
+          title={adjustGoal.deposit ? T.depositTitle(adjustGoal.goal.name) : T.withdrawTitle(adjustGoal.goal.name)}
+          onConfirm={(cents) => {
+            const delta = adjustGoal.deposit ? cents : -cents;
+            updateData((d) => ({
+              ...d,
+              savingsGoals: d.savingsGoals.map((g) =>
+                g.id === adjustGoal.goal.id ? { ...g, savedCents: Math.max(0, g.savedCents + delta) } : g,
+              ),
+            }));
+            setAdjustGoal(null);
+          }}
+          onClose={() => setAdjustGoal(null)}
+        />
       )}
     </div>
   );

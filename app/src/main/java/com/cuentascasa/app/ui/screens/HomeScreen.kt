@@ -153,15 +153,17 @@ fun HomeScreen(
     val prevMonthEndBalance = ForecastCalculator.currentBalance(all, selectedMonth.minusMonths(1).atEndOfMonth())
     val balanceAtEndOfSelected = ForecastCalculator.currentBalance(all, selectedMonth.atEndOfMonth())
     val refDate = if (isCurrentMonth) today else selectedMonth.atEndOfMonth()
-    val netWorthCents = remember(cards, all, refDate) { ForecastCalculator.totalNetWorthCents(cards, all, refDate) }
-    val cashBalanceCents = remember(all, refDate) { ForecastCalculator.cashBalanceCents(all, refDate) }
-    val totalCardsBalanceCents = netWorthCents - cashBalanceCents - allocatedCashEnvelopesCents
+    val rawCardsPlusCash = remember(cards, all, refDate) { ForecastCalculator.totalNetWorthCents(cards, all, refDate) }
+    val cashBalanceRawCents = remember(all, refDate) { ForecastCalculator.cashBalanceCents(all, refDate) }
+    val totalCardsBalanceCents = rawCardsPlusCash - cashBalanceRawCents - allocatedCashEnvelopesCents
     val totalCardsBudgetCents = cards.sumOf { it.monthlyBudgetCents }
 
     // Master envelope tracks cash envelopes when configured, else total balance including prior month.
     val masterSpentCents = if (hasBudgets) monthCashExpenseCents else summary.expenseCents
     val referenceCents = if (hasBudgets) totalBudgetCents.coerceAtLeast(1L) else (balanceAtEndOfSelected + summary.expenseCents).coerceAtLeast(1L)
     val remainingCents = if (hasBudgets) totalBudgetCents - monthCashExpenseCents else balanceAtEndOfSelected
+    val cashShownCents = if (hasBudgets) remainingCents else cashBalanceRawCents
+    val netWorthCents = totalCardsBalanceCents + cashShownCents
     val spentRatio = (masterSpentCents.toFloat() / referenceCents).coerceIn(0f, 1f)
     val dayMarker = when {
         isCurrentMonth -> today.dayOfMonth.toFloat() / daysInMonth
@@ -469,7 +471,7 @@ fun HomeScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceHigh).padding(10.dp)) {
                         Text("💵 ${stringResource(R.string.home_cash_label)}", style = MaterialTheme.typography.labelSmall, color = AppColors.Muted)
-                        Text(Money.format(cashBalanceCents), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(Money.format(cashShownCents), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(
                             stringResource(R.string.home_budget_short, Money.format(totalBudgetCents)),
                             style = MaterialTheme.typography.labelSmall,
@@ -577,28 +579,6 @@ fun HomeScreen(
                     )
                 }
             }
-        }
-
-        // Savings goals ("Huchas")
-        Row(
-            Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .clickable { savingsExpanded = !savingsExpanded }
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            val arrow = if (savingsExpanded) "▾" else "▸"
-            Text("${stringResource(R.string.home_savings_title)} $arrow", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-            Text(stringResource(R.string.home_savings_hint), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
-        }
-        AnimatedVisibility(visible = savingsExpanded) {
-            SavingsGoalGrid(
-                goals = savingsGoals,
-                onEditGoal = { editingSavingsGoal = it },
-                onAdjustGoal = { goal, isDeposit -> adjustingGoalPair = goal to isDeposit },
-                onAddGoal = { showNewSavingsDialog = true },
-            )
         }
 
         Spacer(Modifier.height(72.dp))

@@ -299,4 +299,7 @@
     <string name="forecast_over_short">Pasado</string>
     <string name="forecast_linked_count">%1$d movimientos</string>
     <string name="forecast_planned_summary_line">Previsiones: %1$s previsto · %2$s gastado · %3$s restante</string>
+    <string name="nav_savings">Huchas</string>
+    <string name="nav_forecast_short">Prev.</string>
+    <string name="savings_total_saved">Total ahorrado</string>
 </resources>

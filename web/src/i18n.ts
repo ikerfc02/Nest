@@ -252,6 +252,9 @@ export const T = isSpanish
       overShort: 'Pasado',
       linkedCount: (n: number) => `${n} movimientos`,
       plannedSummaryLine: (p: string, s: string, r: string) => `Previsiones: ${p} previsto · ${s} gastado · ${r} restante`,
+      navSavings: 'Huchas',
+      navForecastShort: 'Prev.',
+      savingsTotalSaved: 'Total ahorrado',
     }
   : {
       navHome: 'Month',
@@ -442,4 +445,7 @@ export const T = isSpanish
       overShort: 'Over',
       linkedCount: (n: number) => `${n} movements`,
       plannedSummaryLine: (p: string, s: string, r: string) => `Forecasts: ${p} planned · ${s} spent · ${r} left`,
+      navSavings: 'Goals',
+      navForecastShort: 'Plan',
+      savingsTotalSaved: 'Total saved',
     };

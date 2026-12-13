@@ -299,4 +299,7 @@
     <string name="forecast_over_short">Over</string>
     <string name="forecast_linked_count">%1$d movements</string>
     <string name="forecast_planned_summary_line">Forecasts: %1$s planned · %2$s spent · %3$s left</string>
+    <string name="nav_savings">Goals</string>
+    <string name="nav_forecast_short">Plan</string>
+    <string name="savings_total_saved">Total saved</string>
 </resources>

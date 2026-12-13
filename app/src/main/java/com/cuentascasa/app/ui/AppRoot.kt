@@ -8,6 +8,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -17,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +44,7 @@ import com.cuentascasa.app.ui.screens.ForecastScreen
 import com.cuentascasa.app.ui.screens.HomeScreen
 import com.cuentascasa.app.ui.screens.RecurringEditScreen
 import com.cuentascasa.app.ui.screens.RecurringScreen
+import com.cuentascasa.app.ui.screens.SavingsScreen
 import com.cuentascasa.app.ui.screens.SettingsScreen
 import com.cuentascasa.app.ui.screens.TransactionEditScreen
 import com.cuentascasa.app.ui.screens.TransactionsScreen
@@ -45,6 +56,7 @@ private object Routes {
     const val HOME = "home"
     const val TRANSACTIONS = "transactions"
     const val RECURRING = "recurring"
+    const val SAVINGS = "savings"
     const val FORECAST = "forecast"
     const val CLOSINGS = "closings"
     const val SETTINGS = "settings"
@@ -53,14 +65,15 @@ private object Routes {
 }
 
 /** An entry of the bottom navigation bar. */
-private data class TopLevelDestination(val route: String, val labelRes: Int)
+private data class TopLevelDestination(val route: String, val labelRes: Int, val icon: ImageVector)
 
 private val topLevelDestinations = listOf(
-    TopLevelDestination(Routes.HOME, R.string.nav_home),
-    TopLevelDestination(Routes.TRANSACTIONS, R.string.nav_transactions),
-    TopLevelDestination(Routes.RECURRING, R.string.nav_recurring),
-    TopLevelDestination(Routes.FORECAST, R.string.nav_forecast),
-    TopLevelDestination(Routes.CLOSINGS, R.string.nav_closings),
+    TopLevelDestination(Routes.HOME, R.string.nav_home, Icons.Default.Home),
+    TopLevelDestination(Routes.TRANSACTIONS, R.string.nav_transactions, Icons.Default.Menu),
+    TopLevelDestination(Routes.RECURRING, R.string.nav_recurring, Icons.Default.Refresh),
+    TopLevelDestination(Routes.SAVINGS, R.string.nav_savings, Icons.Default.Favorite),
+    TopLevelDestination(Routes.FORECAST, R.string.nav_forecast_short, Icons.Default.DateRange),
+    TopLevelDestination(Routes.CLOSINGS, R.string.nav_closings, Icons.Default.CheckCircle),
 )
 
 /**
@@ -103,20 +116,22 @@ fun AppRoot(viewModel: MainViewModel, initialRoute: String? = null) {
                     Row(Modifier.fillMaxWidth()) {
                         topLevelDestinations.forEach { destination ->
                             val selected = currentRoute == destination.route
-                            Box(
+                            val tint = if (selected) AppColors.Purple else AppColors.Muted
+                            Column(
                                 Modifier.weight(1f).clickable {
                                     navController.navigate(destination.route) {
                                         popUpTo(Routes.HOME)
                                         launchSingleTop = true
                                     }
-                                }.padding(vertical = 15.dp),
-                                contentAlignment = Alignment.Center,
+                                }.padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
+                                Icon(destination.icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
                                 Text(
                                     stringResource(destination.labelRes),
-                                    fontSize = 12.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                                    color = if (selected) AppColors.Purple else AppColors.Muted,
+                                    color = tint,
                                     maxLines = 1,
                                 )
                             }
@@ -154,6 +169,7 @@ fun AppRoot(viewModel: MainViewModel, initialRoute: String? = null) {
                     onEdit = { navController.navigate("recurring/$it") },
                 )
             }
+            composable(Routes.SAVINGS) { SavingsScreen(viewModel) }
             composable(Routes.FORECAST) { ForecastScreen(viewModel) }
             composable(Routes.CLOSINGS) { ClosingsScreen(viewModel) }
             composable(Routes.SETTINGS) { SettingsScreen(viewModel, onBack = { navController.popBackStack() }) }
