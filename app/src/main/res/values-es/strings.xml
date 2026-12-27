@@ -312,4 +312,10 @@
     <string name="home_summary_by_category">Por categorías</string>
     <string name="home_summary_by_card">Por tarjetas</string>
     <string name="home_summary_empty">Aún no hay gastos registrados este mes.</string>
+    <string name="home_breakdown_title">Distribución del mes</string>
+    <string name="home_total_income">Total ingresos</string>
+    <string name="home_allocated_envelopes">Destinado a sobres</string>
+    <string name="home_allocated_cards">Destinado en cuenta (tarjetas)</string>
+    <string name="home_remaining_today">Quedan hoy</string>
+    <string name="home_real_bank_left">Disponible real en cuenta</string>
 </resources>

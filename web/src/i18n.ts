@@ -265,6 +265,12 @@ export const T = isSpanish
       homeSummaryByCategory: 'Por categorías',
       homeSummaryByCard: 'Por tarjetas',
       homeSummaryEmpty: 'Aún no hay gastos registrados este mes.',
+      homeBreakdownTitle: 'Distribución del mes',
+      homeTotalIncome: 'Total ingresos',
+      homeAllocatedEnvelopes: 'Destinado a sobres',
+      homeAllocatedCards: 'Destinado en cuenta (tarjetas)',
+      homeRemainingToday: 'Quedan hoy',
+      homeRealBankLeft: 'Disponible real en cuenta',
     }
   : {
       navHome: 'Month',
@@ -468,4 +474,10 @@ export const T = isSpanish
       homeSummaryByCategory: 'By category',
       homeSummaryByCard: 'By card',
       homeSummaryEmpty: 'No expenses recorded this month yet.',
+      homeBreakdownTitle: 'Monthly breakdown',
+      homeTotalIncome: 'Total income',
+      homeAllocatedEnvelopes: 'Allocated to envelopes',
+      homeAllocatedCards: 'Allocated to accounts (cards)',
+      homeRemainingToday: 'Remaining today',
+      homeRealBankLeft: 'Real bank available',
     };

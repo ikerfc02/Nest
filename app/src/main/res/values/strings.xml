@@ -312,4 +312,10 @@
     <string name="home_summary_by_category">By category</string>
     <string name="home_summary_by_card">By card</string>
     <string name="home_summary_empty">No expenses recorded this month yet.</string>
+    <string name="home_breakdown_title">Monthly breakdown</string>
+    <string name="home_total_income">Total income</string>
+    <string name="home_allocated_envelopes">Allocated to envelopes</string>
+    <string name="home_allocated_cards">Allocated to accounts (cards)</string>
+    <string name="home_remaining_today">Remaining today</string>
+    <string name="home_real_bank_left">Real bank available</string>
 </resources>

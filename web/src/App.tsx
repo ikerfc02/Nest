@@ -484,6 +484,7 @@ function HomeView({
           </div>
 
           {(() => {
+            const bankShown = cardsBudgetTotal > 0 ? cardsBudgetTotal - monthCardExpense : cardsBal;
             const bankOver = cardsBudgetTotal > 0 && monthCardExpense > cardsBudgetTotal;
             const bankRef = cardsBudgetTotal > 0 ? Math.max(1, cardsBudgetTotal) : Math.max(1, cardsBal + monthCardExpense);
             const bankRatio = Math.min(1, Math.max(0, monthCardExpense / bankRef));
@@ -492,7 +493,7 @@ function HomeView({
             return (
               <div className="envelope-master" style={{ background: bankOver ? 'var(--salmon)' : 'var(--sage)' }}>
                 <div className="k">{T.masterBank}</div>
-                <div className="big">{formatMoney(cardsBal)}</div>
+                <div className="big">{formatMoney(bankShown)}</div>
                 <div className="sub">
                   {cardsBudgetTotal > 0
                     ? T.masterBudgetSub(formatMoney(cardsBudgetTotal), formatMoney(monthCardExpense))
@@ -784,6 +785,68 @@ function HomeView({
                   {plannedTotal > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.plannedExtra(formatMoney(plannedTotal))}</div>}
                   {eomForecast && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.forecastEom}: {formatMoney(eomForecast.projectedBalanceCents)}</div>}
                 </div>
+
+                {(() => {
+                  const envelopesLeftToday = totalBudget - monthCashExpense;
+                  const cardsLeftToday = cardsBudgetTotal > 0 ? cardsBudgetTotal - monthCardExpense : sum.incomeCents - allocatedEnvelopes - monthCardExpense;
+                  const realBankLeft = sum.incomeCents - allocatedEnvelopes - monthCardExpense;
+                  return (
+                    <div className="card stack" style={{ gap: 8 }}>
+                      <strong style={{ fontSize: 15 }}>{T.homeBreakdownTitle}</strong>
+                      <div className="row-between" style={{ fontSize: 13 }}>
+                        <strong>{T.homeTotalIncome}</strong>
+                        <strong style={{ color: 'var(--sage)' }}>{formatMoney(sum.incomeCents)}</strong>
+                      </div>
+                      <div style={{ height: 1, background: 'var(--surface-high)' }} />
+                      <div className="row-between" style={{ fontSize: 12, fontWeight: 700, color: 'var(--purple)' }}>
+                        <span>{T.homeAllocatedEnvelopes}</span>
+                        <span>{formatMoney(totalBudget)}</span>
+                      </div>
+                      {budgets.map((b) => {
+                        const cat = catMap.get(b.categoryId);
+                        const envTotal = b.limitCents + (carryByCat.get(b.categoryId) ?? 0);
+                        const envLeft = envTotal - (spentByCat.get(b.categoryId) ?? 0);
+                        return (
+                          <div key={b.id} className="row-between" style={{ fontSize: 13 }}>
+                            <span style={{ color: 'var(--muted)' }}>• {cat ? categoryLabel(cat) : '—'}</span>
+                            <span>{formatMoney(envTotal)} ({T.homeRemainingToday}: {formatMoney(envLeft)})</span>
+                          </div>
+                        );
+                      })}
+                      <div className="row-between" style={{ fontSize: 13 }}>
+                        <strong>{T.homeRemainingToday} ({T.cash})</strong>
+                        <strong style={{ color: envelopesLeftToday >= 0 ? 'var(--sage)' : 'var(--salmon)' }}>{formatMoney(envelopesLeftToday)}</strong>
+                      </div>
+                      <div style={{ height: 1, background: 'var(--surface-high)' }} />
+                      <div className="row-between" style={{ fontSize: 12, fontWeight: 700, color: 'var(--sage)' }}>
+                        <span>{T.homeAllocatedCards}</span>
+                        <span>{formatMoney(cardsBudgetTotal)}</span>
+                      </div>
+                      {data.cards.map((c) => {
+                        const cSpent = cardSpentInMonthCents(c.id, monthItems);
+                        const cLeft = c.monthlyBudgetCents - cSpent;
+                        return (
+                          <div key={c.id} className="row-between" style={{ fontSize: 13 }}>
+                            <span style={{ color: 'var(--muted)' }}>• 💳 {c.name}</span>
+                            <span>
+                              {c.monthlyBudgetCents > 0
+                                ? `${formatMoney(c.monthlyBudgetCents)} (${T.homeRemainingToday}: ${formatMoney(cLeft)})`
+                                : T.homeCardSpent(formatMoney(cSpent))}
+                            </span>
+                          </div>
+                        );
+                      })}
+                      <div className="row-between" style={{ fontSize: 13 }}>
+                        <strong>{T.homeRemainingToday} ({T.bankCard})</strong>
+                        <strong style={{ color: cardsLeftToday >= 0 ? 'var(--sage)' : 'var(--salmon)' }}>{formatMoney(cardsLeftToday)}</strong>
+                      </div>
+                      <div className="row-between" style={{ fontSize: 12, color: 'var(--muted)' }}>
+                        <span>{T.homeRealBankLeft}</span>
+                        <strong style={{ color: realBankLeft >= 0 ? 'var(--sage)' : 'var(--salmon)' }}>{formatMoney(realBankLeft)}</strong>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {(activeFixed.length > 0 || activePlanned.length > 0) && (
                   <div className="card stack" style={{ gap: 8 }}>
