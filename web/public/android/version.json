@@ -1,6 +1,6 @@
 {
     "apkUrl":  "https://raw.githubusercontent.com/ikerfc02/Nest/main/releases/Nest.apk",
-    "versionCode":  16,
-    "versionName":  "0.2.14",
-    "notes":  "v0.2.14: patrimonio total en inicio, presupuestos de tarjetas por mes y arreglado scroll anual en cierres"
+    "versionCode":  17,
+    "versionName":  "0.2.15",
+    "notes":  "v0.2.15: ordenar tarjetas de Inicio a gusto del usuario"
 }

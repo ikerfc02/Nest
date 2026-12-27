@@ -687,8 +687,6 @@ function HomeView({
           }
           if (id === 'pending_recurring') {
             return (
-
-          {isCurrent && pending.items.length > 0 && (
             <div className="card" style={{ cursor: 'pointer' }} onClick={() => setPendingOpen((v) => !v)}>
               <div className="row-between">
                 <div>
@@ -840,11 +838,10 @@ function HomeView({
             );
           }
           if (id === 'breakdown') {
-            return (() => {
-                  const envelopesLeftToday = totalBudget - monthCashExpense;
-                  const cardsLeftToday = cardsBudgetTotal > 0 ? cardsBudgetTotal - monthCardExpense : sum.incomeCents - allocatedEnvelopes - monthCardExpense;
-                  const realBankLeft = sum.incomeCents - allocatedEnvelopes - monthCardExpense;
-                  return (
+            const envelopesLeftToday = totalBudget - monthCashExpense;
+            const cardsLeftToday = cardsBudgetTotal > 0 ? cardsBudgetTotal - monthCardExpense : sum.incomeCents - allocatedEnvelopes - monthCardExpense;
+            const realBankLeft = sum.incomeCents - allocatedEnvelopes - monthCardExpense;
+            return (
                     <div className="card stack" style={{ gap: 8 }}>
                       <strong style={{ fontSize: 15 }}>{T.homeBreakdownTitle}</strong>
                       <div className="row-between" style={{ fontSize: 13 }}>
@@ -900,8 +897,6 @@ function HomeView({
                         <strong style={{ color: realBankLeft >= 0 ? 'var(--sage)' : 'var(--salmon)' }}>{formatMoney(realBankLeft)}</strong>
                       </div>
                     </div>
-                  );
-                })()}
             );
           }
           if (id === 'forecast_table') {
