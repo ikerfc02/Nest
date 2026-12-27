@@ -751,7 +751,14 @@ function HomeView({
             const plannedTotal = activePlanned.reduce((s, p) => s + p.estimatedCents, 0);
             const expectedTotal = totalBudget + plannedTotal;
             const eomForecast = forecast6Months(data.transactions, data.recurringRules, today)[0];
-            const activeFixed = data.recurringRules.filter((r) => r.active && r.type === 'EXPENSE');
+            const monthStartDay = isoToEpochDay(`${yearMonthKey(selYear, selMonth)}-01`);
+            const activeFixed = data.recurringRules.filter(
+              (r) =>
+                r.active &&
+                r.type === 'EXPENSE' &&
+                isMonthActive(r.activeMonthsMask, selMonth) &&
+                (r.endDate == null || r.endDate >= monthStartDay),
+            );
             const fixedTotal = activeFixed.reduce((s, r) => s + r.amountCents, 0);
             const catTotalsMap = new Map<number, number>();
             for (const t of monthItems) {

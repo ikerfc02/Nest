@@ -593,8 +593,14 @@ fun HomeScreen(
         }
 
         // Forecast overview table (added fixed + planned expenses)
-        val activeFixedExpenses = remember(recurringRules) {
-            recurringRules.filter { it.active && it.type == TransactionType.EXPENSE }
+        val monthStartDay = selectedMonth.atDay(1).toEpochDay()
+        val activeFixedExpenses = remember(recurringRules, selectedMonth) {
+            recurringRules.filter { rule ->
+                rule.active &&
+                    rule.type == TransactionType.EXPENSE &&
+                    rule.isMonthActive(selectedMonth.monthValue) &&
+                    (rule.endDate == null || rule.endDate >= monthStartDay)
+            }
         }
         if (activeFixedExpenses.isNotEmpty() || activePlanned.isNotEmpty()) {
             Card(
