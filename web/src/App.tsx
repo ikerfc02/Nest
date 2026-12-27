@@ -751,7 +751,7 @@ function HomeView({
             const plannedTotal = activePlanned.reduce((s, p) => s + p.estimatedCents, 0);
             const expectedTotal = totalBudget + plannedTotal;
             const eomForecast = forecast6Months(data.transactions, data.recurringRules, today)[0];
-            const activeFixed = data.recurringRules.filter((r) => r.isActive && r.type === 'EXPENSE');
+            const activeFixed = data.recurringRules.filter((r) => r.active && r.type === 'EXPENSE');
             const fixedTotal = activeFixed.reduce((s, r) => s + r.amountCents, 0);
             const catTotalsMap = new Map<number, number>();
             for (const t of monthItems) {
@@ -792,7 +792,7 @@ function HomeView({
                           const label = r.note.trim() || (cat ? categoryLabel(cat) : '—');
                           return (
                             <div key={r.id} className="row-between" style={{ fontSize: 13 }}>
-                              <span style={{ color: 'var(--muted)' }}>{cat?.emoji ?? '🔁'} {label}</span>
+                              <span style={{ color: 'var(--muted)' }}>🔁 {label}</span>
                               <strong>{formatMoney(r.amountCents)}</strong>
                             </div>
                           );
@@ -813,7 +813,7 @@ function HomeView({
                           const pSpent = data.transactions.filter((t) => t.plannedExpenseId === p.id).reduce((s, t) => s + t.amountCents, 0);
                           return (
                             <div key={p.id} className="row-between" style={{ fontSize: 13 }}>
-                              <span style={{ color: 'var(--muted)' }}>{cat?.emoji ?? '📌'} {p.title}</span>
+                              <span style={{ color: 'var(--muted)' }}>📌 {p.title}</span>
                               <strong>{formatMoney(pSpent)} / {formatMoney(p.estimatedCents)}</strong>
                             </div>
                           );
@@ -833,7 +833,7 @@ function HomeView({
                       const cat = catMap.get(cid);
                       return (
                         <div key={cid} className="row-between" style={{ fontSize: 13 }}>
-                          <span>{cat ? `${cat.emoji} ${categoryLabel(cat)}` : '—'}</span>
+                          <span>{cat ? categoryLabel(cat) : '—'}</span>
                           <strong>{formatMoney(cents)}</strong>
                         </div>
                       );
