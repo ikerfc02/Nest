@@ -455,13 +455,15 @@ function HomeView({
   const cardBudgetMap = new Map(monthCardBudgets.map((cb) => [cb.cardId, cb.limitCents]));
   const hasPrevCardBudgets = allCardBudgets.some((cb) => cb.yearMonth === prevMonthKey);
   const cardsBudgetTotal = monthCardBudgets.reduce((s, cb) => s + cb.limitCents, 0);
-  const cardsShown = cardsBudgetTotal > 0 ? cardsBudgetTotal - monthCardExpense : cardsBal;
+  const monthCashIncome = monthItems.filter((t) => t.type === 'INCOME' && t.paymentMethod === 'CASH').reduce((s, t) => s + t.amountCents, 0);
+  const monthCardIncome = monthItems.filter((t) => t.type === 'INCOME' && (t.paymentMethod ?? 'CARD') === 'CARD').reduce((s, t) => s + t.amountCents, 0);
+  const cardsShown = cardsBudgetTotal > 0 ? cardsBudgetTotal - monthCardExpense : monthCardIncome - monthCardExpense - allocatedEnvelopes;
   const monthCards = data.cards.filter((c) => cardBudgetMap.has(c.id) || cardSpentInMonthCents(c.id, monthItems) > 0);
 
   const masterSpent = hasBudgets ? monthCashExpense : sum.expenseCents;
   const refCents = hasBudgets ? Math.max(1, totalBudget) : Math.max(1, balEnd + sum.expenseCents);
   const remCents = hasBudgets ? totalBudget - monthCashExpense : balEnd;
-  const cashShown = hasBudgets ? remCents : cashBal;
+  const cashShown = hasBudgets ? allocatedEnvelopes - monthCashExpense : monthCashIncome - monthCashExpense;
   const netWorth = cashShown + cardsShown;
   const spentRatio = Math.min(1, Math.max(0, masterSpent / refCents));
   const dayMarker = isCurrent && todayDom ? todayDom / totalDays : selYear < todayYm.year || (selYear === todayYm.year && selMonth < todayYm.month) ? 1 : 0;
@@ -942,6 +944,11 @@ function HomeView({
                         })}
                       </>
                     )}
+                    <div style={{ height: 1, background: 'var(--surface-high)' }} />
+                    <div className="row-between" style={{ fontSize: 13 }}>
+                      <strong>{T.homeForecastTotalEstimated}</strong>
+                      <strong style={{ color: 'var(--salmon)' }}>{formatMoney(fixedTotal + plannedTotal)}</strong>
+                    </div>
                   </div>
             );
           }

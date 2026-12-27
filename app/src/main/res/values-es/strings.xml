@@ -324,4 +324,5 @@
     <string name="home_card_day_strip">Resumen del mes (días y balance)</string>
     <string name="home_card_pending">Fijos pendientes</string>
     <string name="action_done">Listo</string>
+    <string name="home_forecast_total_estimated">Total gastos estimados</string>
 </resources>

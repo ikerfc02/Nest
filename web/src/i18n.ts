@@ -276,6 +276,7 @@ export const T = isSpanish
       homeResetOrder: 'Restablecer orden',
       homeCardDayStrip: 'Resumen del mes (días y balance)',
       homeCardPending: 'Fijos pendientes',
+      homeForecastTotalEstimated: 'Total gastos estimados',
     }
   : {
       navHome: 'Month',
@@ -490,4 +491,5 @@ export const T = isSpanish
       homeResetOrder: 'Reset order',
       homeCardDayStrip: 'Month overview (days & balance)',
       homeCardPending: 'Pending fixed',
+      homeForecastTotalEstimated: 'Total estimated expenses',
     };

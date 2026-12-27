@@ -164,16 +164,26 @@ fun HomeScreen(
     val cardBudgetMap = remember(monthCardBudgets) { monthCardBudgets.associate { it.cardId to it.limitCents } }
     val hasPrevCardBudgets = remember(cardBudgets, prevMonthKey) { cardBudgets.any { it.yearMonth == prevMonthKey } }
     val totalCardsBudgetCents = monthCardBudgets.sumOf { it.limitCents }
-    val cardsShownCents = if (totalCardsBudgetCents > 0L) totalCardsBudgetCents - monthCardExpenseCents else totalCardsBalanceCents
+    val monthCashIncomeCents = remember(monthItems) {
+        monthItems.filter { it.type == TransactionType.INCOME && it.paymentMethod == com.cuentascasa.app.data.PaymentMethod.CASH }.sumOf { it.amountCents }
+    }
+    val monthCardIncomeCents = remember(monthItems) {
+        monthItems.filter { it.type == TransactionType.INCOME && it.paymentMethod == com.cuentascasa.app.data.PaymentMethod.CARD }.sumOf { it.amountCents }
+    }
+    val cardsShownCents = if (totalCardsBudgetCents > 0L) {
+        totalCardsBudgetCents - monthCardExpenseCents
+    } else {
+        monthCardIncomeCents - monthCardExpenseCents - allocatedCashEnvelopesCents
+    }
     val monthCards = remember(cards, cardBudgetMap, monthItems) {
         cards.filter { cardBudgetMap.containsKey(it.id) || ForecastCalculator.cardSpentInMonthCents(it.id, monthItems) > 0L }
     }
 
-    // Master envelope tracks cash envelopes when configured, else total balance including prior month.
+    // New month starts at 0: no leftover from prior months in Patrimonio total.
     val masterSpentCents = if (hasBudgets) monthCashExpenseCents else summary.expenseCents
     val referenceCents = if (hasBudgets) totalBudgetCents.coerceAtLeast(1L) else (balanceAtEndOfSelected + summary.expenseCents).coerceAtLeast(1L)
     val remainingCents = if (hasBudgets) totalBudgetCents - monthCashExpenseCents else balanceAtEndOfSelected
-    val cashShownCents = if (hasBudgets) remainingCents else cashBalanceRawCents
+    val cashShownCents = if (hasBudgets) allocatedCashEnvelopesCents - monthCashExpenseCents else monthCashIncomeCents - monthCashExpenseCents
     val netWorthCents = cashShownCents + cardsShownCents
     val spentRatio = (masterSpentCents.toFloat() / referenceCents).coerceIn(0f, 1f)
     val dayMarker = when {
@@ -665,6 +675,12 @@ fun HomeScreen(
                                 Text("${Money.format(spentOnPlanned)} / ${Money.format(p.estimatedCents)}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                             }
                         }
+                    }
+                    val totalEstimatedExpensesCents = activeFixedExpenses.sumOf { it.amountCents } + plannedTotalCents
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(AppColors.SurfaceHigh))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(R.string.home_forecast_total_estimated), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.ExtraBold)
+                        Text(Money.format(totalEstimatedExpensesCents), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.ExtraBold, color = AppColors.Salmon)
                     }
                 }
             }

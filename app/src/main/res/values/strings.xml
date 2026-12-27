@@ -324,4 +324,5 @@
     <string name="home_card_day_strip">Month overview (days &amp; balance)</string>
     <string name="home_card_pending">Pending fixed</string>
     <string name="action_done">Done</string>
+    <string name="home_forecast_total_estimated">Total estimated expenses</string>
 </resources>
