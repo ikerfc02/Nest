@@ -99,6 +99,30 @@ class MainViewModel(
         _preferDescriptionTitle.value = preferDesc
     }
 
+    private val _homeCardOrder = MutableStateFlow(prefs.homeCardOrder)
+
+    /** User-configured order of Home screen cards. */
+    val homeCardOrder: StateFlow<List<String>> = _homeCardOrder.asStateFlow()
+
+    /** Moves [cardId] up (-1) or down (+1) in the Home screen card order. */
+    fun moveHomeCard(cardId: String, delta: Int) {
+        val list = _homeCardOrder.value.toMutableList()
+        val idx = list.indexOf(cardId)
+        val target = idx + delta
+        if (idx < 0 || target !in list.indices) return
+        list.removeAt(idx)
+        list.add(target, cardId)
+        prefs.homeCardOrder = list
+        _homeCardOrder.value = list
+    }
+
+    /** Restores the default Home screen card order. */
+    fun resetHomeCardOrder() {
+        val defaults = NotificationPrefs.DEFAULT_HOME_CARD_ORDER
+        prefs.homeCardOrder = defaults
+        _homeCardOrder.value = defaults
+    }
+
     private val _authError = MutableStateFlow<String?>(null)
 
     /** Last authentication error message to show in Settings, if any. */

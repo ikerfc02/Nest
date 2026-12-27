@@ -104,6 +104,7 @@ fun HomeScreen(
     val budgets by viewModel.budgets.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val cardBudgets by viewModel.cardBudgets.collectAsStateWithLifecycle()
+    val homeCardOrder by viewModel.homeCardOrder.collectAsStateWithLifecycle()
     val plannedExpenses by viewModel.plannedExpenses.collectAsStateWithLifecycle()
     val recurringRules by viewModel.recurringRules.collectAsStateWithLifecycle()
     val forecast by viewModel.forecast.collectAsStateWithLifecycle()
@@ -132,6 +133,7 @@ fun HomeScreen(
     var envelopesExpanded by rememberSaveable { mutableStateOf(true) }
     var savingsExpanded by rememberSaveable { mutableStateOf(true) }
     var reorderingEnvelopes by remember { mutableStateOf(false) }
+    var reorderingHomeCards by rememberSaveable { mutableStateOf(false) }
     var editingSavingsGoal by remember { mutableStateOf<SavingsGoal?>(null) }
     var showNewSavingsDialog by remember { mutableStateOf(false) }
     var adjustingGoalPair by remember { mutableStateOf<Pair<SavingsGoal, Boolean>?>(null) }
@@ -207,6 +209,90 @@ fun HomeScreen(
                     }
                 }
             }
+
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (reorderingHomeCards) {
+                TextButton(onClick = { viewModel.resetHomeCardOrder() }) {
+                    Text(stringResource(R.string.home_reset_order), color = AppColors.Muted, fontSize = 12.sp)
+                }
+            }
+            androidx.compose.material3.FilterChip(
+                selected = reorderingHomeCards,
+                onClick = { reorderingHomeCards = !reorderingHomeCards },
+                label = {
+                    Text(
+                        if (reorderingHomeCards) "✓ ${stringResource(R.string.action_done)}" else "⇅ ${stringResource(R.string.home_reorder_cards)}",
+                        fontSize = 12.sp,
+                    )
+                },
+            )
+        }
+
+        val activePlanned = remember(plannedExpenses, monthKey) {
+            plannedExpenses.filter { it.yearMonth == monthKey }
+        }
+        val plannedTotalCents = activePlanned.sumOf { it.estimatedCents }
+        val expectedTotalCents = totalBudgetCents + plannedTotalCents
+        val thisForecast = forecast.firstOrNull()
+        val monthStartDay = selectedMonth.atDay(1).toEpochDay()
+        val activeFixedExpenses = remember(recurringRules, selectedMonth) {
+            recurringRules.filter { rule ->
+                rule.active &&
+                    rule.type == TransactionType.EXPENSE &&
+                    rule.isMonthActive(selectedMonth.monthValue) &&
+                    (rule.endDate == null || rule.endDate >= monthStartDay)
+            }
+        }
+        val visibleCardIds = homeCardOrder.filter { id ->
+            when (id) {
+                "pending_recurring" -> isCurrentMonth && pendingRecurring.items.isNotEmpty()
+                "forecast_table" -> activeFixedExpenses.isNotEmpty() || activePlanned.isNotEmpty()
+                else -> true
+            }
+        }
+
+        visibleCardIds.forEachIndexed { cardIdx, cardId ->
+            if (reorderingHomeCards) {
+                val cardTitle = when (cardId) {
+                    "net_worth" -> stringResource(R.string.home_net_worth)
+                    "day_strip" -> stringResource(R.string.home_card_day_strip)
+                    "envelopes" -> stringResource(if (hasBudgets) R.string.home_envelopes else R.string.home_where_it_goes)
+                    "pending_recurring" -> stringResource(R.string.home_card_pending)
+                    "forecast_shortcut" -> stringResource(R.string.nav_forecast)
+                    "breakdown" -> stringResource(R.string.home_breakdown_title)
+                    "forecast_table" -> stringResource(R.string.home_forecast_table_title)
+                    "monthly_summary" -> stringResource(R.string.home_monthly_summary_title, monthName(selectedMonth.month))
+                    else -> cardId
+                }
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AppColors.SurfaceHigh)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(cardTitle, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AppColors.Purple)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(
+                            onClick = { viewModel.moveHomeCard(cardId, -1) },
+                            enabled = cardIdx > 0,
+                            modifier = Modifier.height(28.dp),
+                        ) { Text("↑", fontWeight = FontWeight.Bold) }
+                        TextButton(
+                            onClick = { viewModel.moveHomeCard(cardId, 1) },
+                            enabled = cardIdx < visibleCardIds.lastIndex,
+                            modifier = Modifier.height(28.dp),
+                        ) { Text("↓", fontWeight = FontWeight.Bold) }
+                    }
+                }
+            }
+            when (cardId) {
+                "net_worth" -> {
 
         // Net worth & cash vs card budgets (replaces general master envelopes)
         Card(
@@ -295,8 +381,10 @@ fun HomeScreen(
                 }
             }
         }
-
-        // Day strip of the month
+        }
+        "day_strip" -> {
+        // Day strip of the month + In / Out + Month balance + Previous month
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column {
             MonthDayStrip(daysInMonth = daysInMonth, todayDay = todayDay, spentDays = spentDays)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -306,7 +394,27 @@ fun HomeScreen(
                 Text("$daysInMonth", style = MaterialTheme.typography.labelSmall, color = AppColors.Muted)
             }
         }
-
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SummaryTile(stringResource(R.string.home_in), signedMoney(summary.incomeCents), AppColors.Sage, Modifier.weight(1f))
+            SummaryTile(stringResource(R.string.home_out), Money.format(-summary.expenseCents), AppColors.Salmon, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SummaryTile(
+                stringResource(R.string.home_month_balance),
+                signedMoney(summary.balanceCents),
+                if (summary.balanceCents >= 0) AppColors.Sage else AppColors.Salmon,
+                Modifier.weight(1f),
+            )
+            SummaryTile(
+                stringResource(R.string.home_prev_month_balance),
+                signedMoney(prevMonthEndBalance),
+                if (prevMonthEndBalance >= 0) AppColors.Sage else AppColors.Salmon,
+                Modifier.weight(1f),
+            )
+        }
+        }
+        }
+        "envelopes" -> {
         // Envelopes grid (collapsible by tapping the header, with optional reorder mode)
         Row(
             Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -384,39 +492,15 @@ fun HomeScreen(
                 )
             }
         }
-
-        // In / Out + Month balance + Previous month carried-over balance
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SummaryTile(stringResource(R.string.home_in), signedMoney(summary.incomeCents), AppColors.Sage, Modifier.weight(1f))
-            SummaryTile(stringResource(R.string.home_out), Money.format(-summary.expenseCents), AppColors.Salmon, Modifier.weight(1f))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SummaryTile(
-                stringResource(R.string.home_month_balance),
-                signedMoney(summary.balanceCents),
-                if (summary.balanceCents >= 0) AppColors.Sage else AppColors.Salmon,
-                Modifier.weight(1f),
-            )
-            SummaryTile(
-                stringResource(R.string.home_prev_month_balance),
-                signedMoney(prevMonthEndBalance),
-                if (prevMonthEndBalance >= 0) AppColors.Sage else AppColors.Salmon,
-                Modifier.weight(1f),
-            )
-        }
-
+        "pending_recurring" -> {
         // Pending recurring bills/income for the rest of the current month
         if (isCurrentMonth && pendingRecurring.items.isNotEmpty()) {
             PendingRecurringCard(pendingRecurring, catMap)
         }
-
-        // Forecast shortcut & summary
-        val activePlanned = remember(plannedExpenses, monthKey) {
-            plannedExpenses.filter { it.yearMonth == monthKey }
         }
-        val plannedTotalCents = activePlanned.sumOf { it.estimatedCents }
-        val expectedTotalCents = totalBudgetCents + plannedTotalCents
-        val thisForecast = forecast.firstOrNull()
+        "forecast_shortcut" -> {
+        // Forecast shortcut & summary
         Card(
             Modifier.fillMaxWidth().clickable(onClick = onOpenForecast),
             shape = RoundedCornerShape(20.dp),
@@ -458,6 +542,8 @@ fun HomeScreen(
             }
         }
 
+        }
+        "breakdown" -> {
         // Monthly breakdown (Income -> Envelopes -> Accounts/Cards -> Remaining today)
         Card(
             Modifier.fillMaxWidth(),
@@ -539,16 +625,9 @@ fun HomeScreen(
             }
         }
 
-        // Forecast overview table (added fixed + planned expenses)
-        val monthStartDay = selectedMonth.atDay(1).toEpochDay()
-        val activeFixedExpenses = remember(recurringRules, selectedMonth) {
-            recurringRules.filter { rule ->
-                rule.active &&
-                    rule.type == TransactionType.EXPENSE &&
-                    rule.isMonthActive(selectedMonth.monthValue) &&
-                    (rule.endDate == null || rule.endDate >= monthStartDay)
-            }
         }
+        "forecast_table" -> {
+        // Forecast overview table (added fixed + planned expenses)
         if (activeFixedExpenses.isNotEmpty() || activePlanned.isNotEmpty()) {
             Card(
                 Modifier.fillMaxWidth(),
@@ -591,6 +670,8 @@ fun HomeScreen(
             }
         }
 
+        }
+        "monthly_summary" -> {
         // Monthly summary by category & by card
         val allCategoryExpenses = remember(monthItems) { ForecastCalculator.expensesByCategory(monthItems) }
         Card(
@@ -633,6 +714,9 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+            }
+        }
         }
 
         Spacer(Modifier.height(72.dp))

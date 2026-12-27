@@ -48,14 +48,37 @@ class NotificationPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_PREFER_DESC_TITLE, false)
         set(value) = prefs.edit().putBoolean(KEY_PREFER_DESC_TITLE, value).apply()
 
-    private companion object {
-        const val KEY_WEEKLY_ENABLED = "weekly_reminder_enabled"
-        const val KEY_MONTHLY_ENABLED = "monthly_summary_enabled"
-        const val KEY_LAST_WEEKLY = "last_weekly_sent_key"
-        const val KEY_LAST_MONTHLY = "last_monthly_sent_key"
-        const val KEY_BIOMETRIC_LOCK = "biometric_lock_enabled"
-        const val KEY_BUDGET_REMINDER = "budget_reminder_enabled"
-        const val KEY_LAST_BUDGET_REMINDER = "last_budget_reminder_sent_key"
-        const val KEY_PREFER_DESC_TITLE = "prefer_description_title"
+    /** Persisted order of home screen card IDs. */
+    var homeCardOrder: List<String>
+        get() {
+            val raw = prefs.getString(KEY_HOME_CARD_ORDER, null).orEmpty()
+            val saved = raw.split(',').map { it.trim() }.filter { it in DEFAULT_HOME_CARD_ORDER }
+            return saved + DEFAULT_HOME_CARD_ORDER.filter { it !in saved }
+        }
+        set(value) {
+            val clean = value.filter { it in DEFAULT_HOME_CARD_ORDER }.distinct()
+            prefs.edit().putString(KEY_HOME_CARD_ORDER, clean.joinToString(",")).apply()
+        }
+
+    companion object {
+        val DEFAULT_HOME_CARD_ORDER = listOf(
+            "net_worth",
+            "day_strip",
+            "envelopes",
+            "pending_recurring",
+            "forecast_shortcut",
+            "breakdown",
+            "forecast_table",
+            "monthly_summary",
+        )
+        private const val KEY_WEEKLY_ENABLED = "weekly_reminder_enabled"
+        private const val KEY_MONTHLY_ENABLED = "monthly_summary_enabled"
+        private const val KEY_LAST_WEEKLY = "last_weekly_sent_key"
+        private const val KEY_LAST_MONTHLY = "last_monthly_sent_key"
+        private const val KEY_BIOMETRIC_LOCK = "biometric_lock_enabled"
+        private const val KEY_BUDGET_REMINDER = "budget_reminder_enabled"
+        private const val KEY_LAST_BUDGET_REMINDER = "last_budget_reminder_sent_key"
+        private const val KEY_PREFER_DESC_TITLE = "prefer_description_title"
+        private const val KEY_HOME_CARD_ORDER = "home_card_order"
     }
 }

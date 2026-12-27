@@ -319,4 +319,9 @@
     <string name="home_remaining_today">Remaining today</string>
     <string name="home_real_bank_left">Real bank available</string>
     <string name="home_copy_prev_cards">Copy cards from previous month</string>
+    <string name="home_reorder_cards">Reorder cards</string>
+    <string name="home_reset_order">Reset order</string>
+    <string name="home_card_day_strip">Month overview (days &amp; balance)</string>
+    <string name="home_card_pending">Pending fixed</string>
+    <string name="action_done">Done</string>
 </resources>

@@ -327,6 +327,33 @@ function LoginPage({
   );
 }
 
+const DEFAULT_HOME_CARD_ORDER = [
+  'net_worth',
+  'day_strip',
+  'envelopes',
+  'pending_recurring',
+  'forecast_shortcut',
+  'breakdown',
+  'forecast_table',
+  'monthly_summary',
+] as const;
+
+type HomeCardId = (typeof DEFAULT_HOME_CARD_ORDER)[number];
+
+function loadHomeCardOrder(): HomeCardId[] {
+  try {
+    const raw = localStorage.getItem('nest_web_home_order');
+    if (!raw) return [...DEFAULT_HOME_CARD_ORDER];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [...DEFAULT_HOME_CARD_ORDER];
+    const valid = parsed.filter((id): id is HomeCardId => (DEFAULT_HOME_CARD_ORDER as readonly string[]).includes(id));
+    const missing = DEFAULT_HOME_CARD_ORDER.filter((id) => !valid.includes(id));
+    return [...valid, ...missing];
+  } catch {
+    return [...DEFAULT_HOME_CARD_ORDER];
+  }
+}
+
 function HomeView({
   data,
   catMap,
@@ -348,7 +375,28 @@ function HomeView({
 }) {
   const [envOpen, setEnvOpen] = useState(true);
   const [reordering, setReordering] = useState(false);
+  const [reorderingCards, setReorderingCards] = useState(false);
+  const [cardOrder, setCardOrder] = useState<HomeCardId[]>(() => loadHomeCardOrder());
   const [pendingOpen, setPendingOpen] = useState(false);
+
+  const moveHomeCard = (id: HomeCardId, delta: number) => {
+    setCardOrder((prev) => {
+      const idx = prev.indexOf(id);
+      const tgt = idx + delta;
+      if (idx < 0 || tgt < 0 || tgt >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(idx, 1);
+      next.splice(tgt, 0, moved);
+      localStorage.setItem('nest_web_home_order', JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const resetHomeCardOrder = () => {
+    const next = [...DEFAULT_HOME_CARD_ORDER];
+    localStorage.setItem('nest_web_home_order', JSON.stringify(next));
+    setCardOrder(next);
+  };
 
   const [quickTxOpen, setQuickTxOpen] = useState(false);
   const [pickCatOpen, setPickCatOpen] = useState(false);
@@ -463,8 +511,59 @@ function HomeView({
         </div>
       </div>
 
-      <div className="home-desktop-grid">
-        <div className="stack">
+      <div className="row-between" style={{ justifyContent: 'flex-end', gap: 8 }}>
+        {reorderingCards && (
+          <button className="chip" onClick={resetHomeCardOrder}>{T.homeResetOrder}</button>
+        )}
+        <button className={`chip ${reorderingCards ? 'active' : ''}`} onClick={() => setReorderingCards((v) => !v)}>
+          {reorderingCards ? `✓ ${T.done}` : `⇅ ${T.homeReorderCards}`}
+        </button>
+      </div>
+
+      {(() => {
+        const activePlanned = data.plannedExpenses.filter((p) => !p.dismissed && p.yearMonth === monthKey);
+        const plannedTotal = activePlanned.reduce((s, p) => s + p.estimatedCents, 0);
+        const expectedTotal = totalBudget + plannedTotal;
+        const eomForecast = forecast6Months(data.transactions, data.recurringRules, today)[0];
+        const monthStartDay = isoToEpochDay(`${yearMonthKey(selYear, selMonth)}-01`);
+        const activeFixed = data.recurringRules.filter(
+          (r) =>
+            r.active &&
+            r.type === 'EXPENSE' &&
+            isMonthActive(r.activeMonthsMask, selMonth) &&
+            (r.endDate == null || r.endDate >= monthStartDay),
+        );
+        const fixedTotal = activeFixed.reduce((s, r) => s + r.amountCents, 0);
+        const catTotalsMap = new Map<number, number>();
+        for (const t of monthItems) {
+          if (t.type === 'EXPENSE') {
+            catTotalsMap.set(t.categoryId, (catTotalsMap.get(t.categoryId) ?? 0) + t.amountCents);
+          }
+        }
+        const catTotals = Array.from(catTotalsMap.entries()).sort((a, b) => b[1] - a[1]);
+
+        const visibleCards = cardOrder.filter((id) => {
+          if (id === 'pending_recurring') return isCurrent && pending.items.length > 0;
+          if (id === 'forecast_table') return activeFixed.length > 0 || activePlanned.length > 0;
+          return true;
+        });
+
+        const cardTitle = (id: HomeCardId) => {
+          switch (id) {
+            case 'net_worth': return T.netWorth;
+            case 'day_strip': return T.homeCardDayStrip;
+            case 'envelopes': return hasBudgets ? T.envelopes : T.whereItGoes;
+            case 'pending_recurring': return T.homeCardPending;
+            case 'forecast_shortcut': return T.navForecast;
+            case 'breakdown': return T.homeBreakdownTitle;
+            case 'forecast_table': return T.homeForecastTableTitle;
+            case 'monthly_summary': return T.homeMonthlySummaryTitle(monthLabel(selYear, selMonth));
+          }
+        };
+
+        const renderCardBody = (id: HomeCardId) => {
+          if (id === 'net_worth') {
+            return (
           <div className="card stack" style={{ gap: 10 }}>
             <div className="row-between">
               <strong style={{ fontSize: 15 }}>{T.netWorth}</strong>
@@ -536,6 +635,11 @@ function HomeView({
               <button className="chip" onClick={() => setEditCard('new')}>+ {T.addCard}</button>
             </div>
           </div>
+            );
+          }
+          if (id === 'day_strip') {
+            return (
+              <div className="stack" style={{ gap: 10 }}>
 
           <div>
             <div className="day-strip">
@@ -578,6 +682,11 @@ function HomeView({
               </div>
             </div>
           </div>
+              </div>
+            );
+          }
+          if (id === 'pending_recurring') {
+            return (
 
           {isCurrent && pending.items.length > 0 && (
             <div className="card" style={{ cursor: 'pointer' }} onClick={() => setPendingOpen((v) => !v)}>
@@ -608,10 +717,11 @@ function HomeView({
                 </div>
               )}
             </div>
-          )}
-        </div>
-
-        <div className="stack">
+            );
+          }
+          if (id === 'envelopes') {
+            return (
+              <div className="stack">
           <div className="row-between">
             <span
               style={{ fontWeight: 800, fontSize: 15, cursor: 'pointer' }}
@@ -708,31 +818,11 @@ function HomeView({
               </div>
             </div>
           )}
-
-          {(() => {
-            const activePlanned = data.plannedExpenses.filter((p) => !p.dismissed && p.yearMonth === monthKey);
-            const plannedTotal = activePlanned.reduce((s, p) => s + p.estimatedCents, 0);
-            const expectedTotal = totalBudget + plannedTotal;
-            const eomForecast = forecast6Months(data.transactions, data.recurringRules, today)[0];
-            const monthStartDay = isoToEpochDay(`${yearMonthKey(selYear, selMonth)}-01`);
-            const activeFixed = data.recurringRules.filter(
-              (r) =>
-                r.active &&
-                r.type === 'EXPENSE' &&
-                isMonthActive(r.activeMonthsMask, selMonth) &&
-                (r.endDate == null || r.endDate >= monthStartDay),
+              </div>
             );
-            const fixedTotal = activeFixed.reduce((s, r) => s + r.amountCents, 0);
-            const catTotalsMap = new Map<number, number>();
-            for (const t of monthItems) {
-              if (t.type === 'EXPENSE') {
-                catTotalsMap.set(t.categoryId, (catTotalsMap.get(t.categoryId) ?? 0) + t.amountCents);
-              }
-            }
-            const catTotals = Array.from(catTotalsMap.entries()).sort((a, b) => b[1] - a[1]);
-
+          }
+          if (id === 'forecast_shortcut') {
             return (
-              <>
                 <div className="card stack" style={{ gap: 6, cursor: 'pointer' }} onClick={onOpenForecast}>
                   <div className="row-between">
                     <strong style={{ fontSize: 15 }}>{T.navForecast}</strong>
@@ -747,8 +837,10 @@ function HomeView({
                   {plannedTotal > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.plannedExtra(formatMoney(plannedTotal))}</div>}
                   {eomForecast && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.forecastEom}: {formatMoney(eomForecast.projectedBalanceCents)}</div>}
                 </div>
-
-                {(() => {
+            );
+          }
+          if (id === 'breakdown') {
+            return (() => {
                   const envelopesLeftToday = totalBudget - monthCashExpense;
                   const cardsLeftToday = cardsBudgetTotal > 0 ? cardsBudgetTotal - monthCardExpense : sum.incomeCents - allocatedEnvelopes - monthCardExpense;
                   const realBankLeft = sum.incomeCents - allocatedEnvelopes - monthCardExpense;
@@ -810,9 +902,11 @@ function HomeView({
                     </div>
                   );
                 })()}
-
-                {(activeFixed.length > 0 || activePlanned.length > 0) && (
-                  <div className="card stack" style={{ gap: 8 }}>
+            );
+          }
+          if (id === 'forecast_table') {
+            return (
+              <div className="card stack" style={{ gap: 8 }}>
                     <strong style={{ fontSize: 15 }}>{T.homeForecastTableTitle}</strong>
                     {activeFixed.length > 0 && (
                       <>
@@ -854,9 +948,11 @@ function HomeView({
                       </>
                     )}
                   </div>
-                )}
-
-                <div className="card stack" style={{ gap: 8 }}>
+            );
+          }
+          if (id === 'monthly_summary') {
+            return (
+              <div className="card stack" style={{ gap: 8 }}>
                   <strong style={{ fontSize: 15 }}>{T.homeMonthlySummaryTitle(monthLabel(selYear, selMonth))}</strong>
                   <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--purple)' }}>{T.homeSummaryByCategory}</div>
                   {catTotals.length === 0 ? (
@@ -889,11 +985,30 @@ function HomeView({
                     </>
                   )}
                 </div>
-              </>
             );
-          })()}
-        </div>
-      </div>
+          }
+          return null;
+        };
+
+        return (
+          <div className="home-desktop-grid">
+            {visibleCards.map((id, idx) => (
+              <div key={id} className="stack" style={{ gap: 6 }}>
+                {reorderingCards && (
+                  <div className="row-between" style={{ background: 'var(--surface-high)', borderRadius: 10, padding: '4px 10px' }}>
+                    <strong style={{ fontSize: 12, color: 'var(--purple)' }}>{cardTitle(id)}</strong>
+                    <div className="row-gap">
+                      <button className="chip" disabled={idx === 0} onClick={() => moveHomeCard(id, -1)}>↑</button>
+                      <button className="chip" disabled={idx === visibleCards.length - 1} onClick={() => moveHomeCard(id, 1)}>↓</button>
+                    </div>
+                  </div>
+                )}
+                {renderCardBody(id)}
+              </div>
+            ))}
+          </div>
+        );
+      })()}
 
       <button className="fab" onClick={() => setQuickTxOpen(true)}>+</button>
 

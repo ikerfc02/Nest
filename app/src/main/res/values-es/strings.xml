@@ -319,4 +319,9 @@
     <string name="home_remaining_today">Quedan hoy</string>
     <string name="home_real_bank_left">Disponible real en cuenta</string>
     <string name="home_copy_prev_cards">Copiar tarjetas del mes anterior</string>
+    <string name="home_reorder_cards">Ordenar tarjetas</string>
+    <string name="home_reset_order">Restablecer orden</string>
+    <string name="home_card_day_strip">Resumen del mes (días y balance)</string>
+    <string name="home_card_pending">Fijos pendientes</string>
+    <string name="action_done">Listo</string>
 </resources>

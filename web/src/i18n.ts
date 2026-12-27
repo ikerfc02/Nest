@@ -272,6 +272,10 @@ export const T = isSpanish
       homeRemainingToday: 'Quedan hoy',
       homeRealBankLeft: 'Disponible real en cuenta',
       homeCopyPrevCards: 'Copiar tarjetas del mes anterior',
+      homeReorderCards: 'Ordenar tarjetas',
+      homeResetOrder: 'Restablecer orden',
+      homeCardDayStrip: 'Resumen del mes (días y balance)',
+      homeCardPending: 'Fijos pendientes',
     }
   : {
       navHome: 'Month',
@@ -482,4 +486,8 @@ export const T = isSpanish
       homeRemainingToday: 'Remaining today',
       homeRealBankLeft: 'Real bank available',
       homeCopyPrevCards: 'Copy cards from previous month',
+      homeReorderCards: 'Reorder cards',
+      homeResetOrder: 'Reset order',
+      homeCardDayStrip: 'Month overview (days & balance)',
+      homeCardPending: 'Pending fixed',
     };
