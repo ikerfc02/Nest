@@ -1,6 +1,6 @@
 {
     "apkUrl":  "https://raw.githubusercontent.com/ikerfc02/Nest/main/releases/Nest.apk",
-    "versionCode":  15,
-    "versionName":  "0.2.13",
-    "notes":  "v0.2.13: corregir balance tarjetas y añadir distribución del mes"
+    "versionCode":  16,
+    "versionName":  "0.2.14",
+    "notes":  "v0.2.14: patrimonio total en inicio, presupuestos de tarjetas por mes y arreglado scroll anual en cierres"
 }

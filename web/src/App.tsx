@@ -2045,32 +2045,22 @@ function SettingsView({
 
       {editCard && (
         <CardModal
-          existing={editCard === 'new' ? null : { ...editCard, monthlyBudgetCents: cardBudgetMap.get(editCard.id) ?? 0 }}
+          existing={editCard === 'new' ? null : editCard}
           onSave={(card) => {
             updateData((d) => {
-              const existingCards = d.cards;
-              let cardId = card.id;
-              let nextCards = existingCards;
-              if (cardId === 0) {
-                cardId = (existingCards.reduce((m, c) => Math.max(m, c.id), 0) || 0) + 1;
-                nextCards = [...existingCards, { ...card, id: cardId, monthlyBudgetCents: 0 }];
-              } else {
-                nextCards = existingCards.map((c) => (c.id === cardId ? { ...card, monthlyBudgetCents: 0 } : c));
+              if (card.id === 0) {
+                const nextId = (d.cards.reduce((m, c) => Math.max(m, c.id), 0) || 0) + 1;
+                return { ...d, cards: [...d.cards, { ...card, id: nextId }] };
               }
-              const prevBudgets = d.cardBudgets ?? [];
-              const filtered = prevBudgets.filter((cb) => !(cb.cardId === cardId && cb.yearMonth === monthKey));
-              return {
-                ...d,
-                cards: nextCards,
-                cardBudgets: [...filtered, { cardId, yearMonth: monthKey, limitCents: card.monthlyBudgetCents }],
-              };
+              return { ...d, cards: d.cards.map((c) => (c.id === card.id ? card : c)) };
             });
             setEditCard(null);
           }}
           onDelete={(id) => {
             updateData((d) => ({
               ...d,
-              cardBudgets: (d.cardBudgets ?? []).filter((cb) => !(cb.cardId === id && cb.yearMonth === monthKey)),
+              cards: d.cards.filter((c) => c.id !== id),
+              cardBudgets: (d.cardBudgets ?? []).filter((cb) => cb.cardId !== id),
             }));
             setEditCard(null);
           }}
