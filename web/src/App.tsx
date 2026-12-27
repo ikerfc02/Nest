@@ -807,7 +807,7 @@ function HomeView({
                         const envTotal = b.limitCents + (carryByCat.get(b.categoryId) ?? 0);
                         const envLeft = envTotal - (spentByCat.get(b.categoryId) ?? 0);
                         return (
-                          <div key={b.id} className="row-between" style={{ fontSize: 13 }}>
+                          <div key={b.categoryId} className="row-between" style={{ fontSize: 13 }}>
                             <span style={{ color: 'var(--muted)' }}>• {cat ? categoryLabel(cat) : '—'}</span>
                             <span>{formatMoney(envTotal)} ({T.homeRemainingToday}: {formatMoney(envLeft)})</span>
                           </div>
