@@ -76,6 +76,7 @@ export interface PlannedExpenseItem {
   cardId?: number | null;
   note: string;
   dismissed: boolean;
+  yearMonth: string;
 }
 
 /** Savings goal ("hucha"). */

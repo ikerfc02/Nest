@@ -303,4 +303,13 @@
     <string name="nav_forecast_short">Plan</string>
     <string name="savings_total_saved">Total saved</string>
     <string name="home_net_worth_breakdown">Bank gross: %1$s − Envelopes: %2$s = %3$s</string>
+    <string name="forecast_copy_prev">Copy from previous month</string>
+    <string name="home_card_spent">Spent: %1$s</string>
+    <string name="home_forecast_table_title">Forecast overview</string>
+    <string name="home_forecast_fixed_added">Added fixed expenses</string>
+    <string name="home_forecast_planned_added">Added planned expenses</string>
+    <string name="home_monthly_summary_title">%1$s summary</string>
+    <string name="home_summary_by_category">By category</string>
+    <string name="home_summary_by_card">By card</string>
+    <string name="home_summary_empty">No expenses recorded this month yet.</string>
 </resources>

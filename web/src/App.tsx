@@ -4,6 +4,7 @@ import {
   buildCsv,
   budgetCarryOverCents,
   cardBalanceCents,
+  cardSpentInMonthCents,
   cashBalanceCents,
   colorHexToCss,
   currentBalance,
@@ -725,7 +726,7 @@ function HomeView({
               );
             })()}
             {data.cards.map((c) => {
-              const cBal = cardBalanceCents(c, data.transactions, refDay);
+              const cSpent = cardSpentInMonthCents(c.id, monthItems);
               return (
                 <div
                   key={c.id}
@@ -735,7 +736,7 @@ function HomeView({
                 >
                   <span style={{ fontWeight: 600 }}>💳 {c.name}</span>
                   <span style={{ color: 'var(--muted)' }}>
-                    {formatMoney(cBal)}{c.monthlyBudgetCents > 0 ? ` · ${T.budgetShort(formatMoney(c.monthlyBudgetCents))}` : ''}
+                    {T.homeCardSpent(formatMoney(cSpent))}{c.monthlyBudgetCents > 0 ? ` · ${T.budgetShort(formatMoney(c.monthlyBudgetCents))}` : ''}
                   </span>
                 </div>
               );
@@ -746,30 +747,115 @@ function HomeView({
           </div>
 
           {(() => {
-            const activePlanned = data.plannedExpenses.filter((p) => {
-              if (p.dismissed) return false;
-              if (p.plannedDate == null) return true;
-              const ym = epochDayYearMonth(p.plannedDate);
-              return ym.year === selYear && ym.month === selMonth;
-            });
+            const activePlanned = data.plannedExpenses.filter((p) => !p.dismissed && p.yearMonth === monthKey);
             const plannedTotal = activePlanned.reduce((s, p) => s + p.estimatedCents, 0);
             const expectedTotal = totalBudget + plannedTotal;
             const eomForecast = forecast6Months(data.transactions, data.recurringRules, today)[0];
+            const activeFixed = data.recurringRules.filter((r) => r.isActive && r.type === 'EXPENSE');
+            const fixedTotal = activeFixed.reduce((s, r) => s + r.amountCents, 0);
+            const catTotalsMap = new Map<number, number>();
+            for (const t of monthItems) {
+              if (t.type === 'EXPENSE') {
+                catTotalsMap.set(t.categoryId, (catTotalsMap.get(t.categoryId) ?? 0) + t.amountCents);
+              }
+            }
+            const catTotals = Array.from(catTotalsMap.entries()).sort((a, b) => b[1] - a[1]);
+
             return (
-              <div className="card stack" style={{ gap: 6, cursor: 'pointer' }} onClick={onOpenForecast}>
-                <div className="row-between">
-                  <strong style={{ fontSize: 15 }}>{T.navForecast}</strong>
-                  <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--purple)' }}>›</span>
+              <>
+                <div className="card stack" style={{ gap: 6, cursor: 'pointer' }} onClick={onOpenForecast}>
+                  <div className="row-between">
+                    <strong style={{ fontSize: 15 }}>{T.navForecast}</strong>
+                    <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--purple)' }}>›</span>
+                  </div>
+                  <div className="row-between" style={{ fontSize: 13 }}>
+                    <span style={{ color: 'var(--purple)', fontWeight: 700 }}>{T.expected}: {formatMoney(expectedTotal)}</span>
+                    <span style={{ color: sum.expenseCents > expectedTotal && expectedTotal > 0 ? 'var(--salmon)' : 'var(--sage)', fontWeight: 700 }}>
+                      {T.spent}: {formatMoney(sum.expenseCents)}
+                    </span>
+                  </div>
+                  {plannedTotal > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.plannedExtra(formatMoney(plannedTotal))}</div>}
+                  {eomForecast && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.forecastEom}: {formatMoney(eomForecast.projectedBalanceCents)}</div>}
                 </div>
-                <div className="row-between" style={{ fontSize: 13 }}>
-                  <span style={{ color: 'var(--purple)', fontWeight: 700 }}>{T.expected}: {formatMoney(expectedTotal)}</span>
-                  <span style={{ color: sum.expenseCents > expectedTotal && expectedTotal > 0 ? 'var(--salmon)' : 'var(--sage)', fontWeight: 700 }}>
-                    {T.spent}: {formatMoney(sum.expenseCents)}
-                  </span>
+
+                {(activeFixed.length > 0 || activePlanned.length > 0) && (
+                  <div className="card stack" style={{ gap: 8 }}>
+                    <strong style={{ fontSize: 15 }}>{T.homeForecastTableTitle}</strong>
+                    {activeFixed.length > 0 && (
+                      <>
+                        <div className="row-between" style={{ fontSize: 12, fontWeight: 700, color: 'var(--purple)' }}>
+                          <span>{T.homeForecastFixedAdded}</span>
+                          <span>{formatMoney(fixedTotal)}</span>
+                        </div>
+                        {activeFixed.map((r) => {
+                          const cat = catMap.get(r.categoryId);
+                          const label = r.note.trim() || (cat ? categoryLabel(cat) : '—');
+                          return (
+                            <div key={r.id} className="row-between" style={{ fontSize: 13 }}>
+                              <span style={{ color: 'var(--muted)' }}>{cat?.emoji ?? '🔁'} {label}</span>
+                              <strong>{formatMoney(r.amountCents)}</strong>
+                            </div>
+                          );
+                        })}
+                      </>
+                    )}
+                    {activeFixed.length > 0 && activePlanned.length > 0 && (
+                      <div style={{ height: 1, background: 'var(--surface-high)' }} />
+                    )}
+                    {activePlanned.length > 0 && (
+                      <>
+                        <div className="row-between" style={{ fontSize: 12, fontWeight: 700, color: 'var(--mustard)' }}>
+                          <span>{T.homeForecastPlannedAdded}</span>
+                          <span>{formatMoney(plannedTotal)}</span>
+                        </div>
+                        {activePlanned.map((p) => {
+                          const cat = catMap.get(p.categoryId);
+                          const pSpent = data.transactions.filter((t) => t.plannedExpenseId === p.id).reduce((s, t) => s + t.amountCents, 0);
+                          return (
+                            <div key={p.id} className="row-between" style={{ fontSize: 13 }}>
+                              <span style={{ color: 'var(--muted)' }}>{cat?.emoji ?? '📌'} {p.title}</span>
+                              <strong>{formatMoney(pSpent)} / {formatMoney(p.estimatedCents)}</strong>
+                            </div>
+                          );
+                        })}
+                      </>
+                    )}
+                  </div>
+                )}
+
+                <div className="card stack" style={{ gap: 8 }}>
+                  <strong style={{ fontSize: 15 }}>{T.homeMonthlySummaryTitle(monthLabel(selYear, selMonth))}</strong>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--purple)' }}>{T.homeSummaryByCategory}</div>
+                  {catTotals.length === 0 ? (
+                    <div style={{ fontSize: 13, color: 'var(--muted)' }}>{T.homeSummaryEmpty}</div>
+                  ) : (
+                    catTotals.map(([cid, cents]) => {
+                      const cat = catMap.get(cid);
+                      return (
+                        <div key={cid} className="row-between" style={{ fontSize: 13 }}>
+                          <span>{cat ? `${cat.emoji} ${categoryLabel(cat)}` : '—'}</span>
+                          <strong>{formatMoney(cents)}</strong>
+                        </div>
+                      );
+                    })
+                  )}
+                  {data.cards.length > 0 && (
+                    <>
+                      <div style={{ height: 1, background: 'var(--surface-high)' }} />
+                      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sage)' }}>{T.homeSummaryByCard}</div>
+                      {data.cards.map((c) => {
+                        const cSpent = cardSpentInMonthCents(c.id, monthItems);
+                        return (
+                          <div key={c.id} className="row-between" style={{ fontSize: 13 }}>
+                            <span>💳 {c.name}</span>
+                            <strong>{formatMoney(cSpent)}{c.monthlyBudgetCents > 0 ? ` / ${formatMoney(c.monthlyBudgetCents)}` : ''}</strong>
+                          </div>
+                        );
+                      })}
+                    </>
+                  )}
                 </div>
-                {plannedTotal > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.plannedExtra(formatMoney(plannedTotal))}</div>}
-                {eomForecast && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.forecastEom}: {formatMoney(eomForecast.projectedBalanceCents)}</div>}
-              </div>
+              </>
             );
           })()}
         </div>
@@ -1456,11 +1542,10 @@ function ForecastView({
   const totalBudget = monthBudgets.reduce((s, b) => s + b.limitCents, 0);
 
   const activePlanned = data.plannedExpenses.filter((p) => !p.dismissed);
-  const plannedForMonth = activePlanned.filter((p) => {
-    if (p.plannedDate == null) return true;
-    const ym = epochDayYearMonth(p.plannedDate);
-    return ym.year === selYear && ym.month === selMonth;
-  });
+  const prevYm = shiftYearMonth(selYear, selMonth, -1);
+  const prevMonthKey = yearMonthKey(prevYm.year, prevYm.month);
+  const plannedForMonth = activePlanned.filter((p) => p.yearMonth === monthKey);
+  const hasPrevPlanned = activePlanned.some((p) => p.yearMonth === prevMonthKey);
   const plannedTotal = plannedForMonth.reduce((s, p) => s + p.estimatedCents, 0);
   const expectedTotal = totalBudget + plannedTotal;
   const maxRef = Math.max(1, expectedTotal, actualSpent);
@@ -1494,7 +1579,7 @@ function ForecastView({
           <div style={{ width: `${Math.min(100, Math.round((actualSpent / maxRef) * 100))}%`, background: actualSpent > expectedTotal && expectedTotal > 0 ? 'var(--salmon)' : 'var(--sage)' }} />
         </div>
         {(() => {
-          const plannedActualTotal = activePlanned.reduce(
+          const plannedActualTotal = plannedForMonth.reduce(
             (acc, p) => acc + data.transactions.filter((t) => t.plannedExpenseId === p.id).reduce((s, t) => s + t.amountCents, 0),
             0,
           );
@@ -1514,11 +1599,38 @@ function ForecastView({
         </div>
       </div>
 
-      {activePlanned.length === 0 ? (
-        <div style={{ color: 'var(--muted)', fontSize: 14 }}>{T.plannedEmpty}</div>
+      {plannedForMonth.length === 0 ? (
+        <div className="stack" style={{ gap: 8 }}>
+          <div style={{ color: 'var(--muted)', fontSize: 14 }}>{T.plannedEmpty}</div>
+          {hasPrevPlanned && (
+            <button
+              className="btn-outline"
+              style={{ color: 'var(--purple)' }}
+              onClick={() => {
+                updateData((d) => {
+                  const existingTitles = new Set(
+                    d.plannedExpenses.filter((p) => !p.dismissed && p.yearMonth === monthKey).map((p) => p.title.trim().toLowerCase()),
+                  );
+                  let nextId = (d.plannedExpenses.reduce((m, p) => Math.max(m, p.id), 0) || 0) + 1;
+                  const copied = d.plannedExpenses
+                    .filter((p) => !p.dismissed && p.yearMonth === prevMonthKey && !existingTitles.has(p.title.trim().toLowerCase()))
+                    .map((p) => ({
+                      ...p,
+                      id: nextId++,
+                      plannedDate: null,
+                      yearMonth: monthKey,
+                    }));
+                  return copied.length > 0 ? { ...d, plannedExpenses: [...d.plannedExpenses, ...copied] } : d;
+                });
+              }}
+            >
+              {T.forecastCopyPrev}
+            </button>
+          )}
+        </div>
       ) : (
         <div className="stack" style={{ gap: 8 }}>
-          {activePlanned.map((p) => {
+          {plannedForMonth.map((p) => {
             const cat = catMap.get(p.categoryId);
             const method = p.paymentMethod === 'CASH' ? `💵 ${T.cash}` : `💳 ${T.bankCard}`;
             const linkedTxs = data.transactions.filter((t) => t.plannedExpenseId === p.id).sort((a, b) => b.date - a.date);
@@ -1629,6 +1741,7 @@ function ForecastView({
       {(newPlannedOpen || editPlanned) && (
         <PlannedModal
           existing={editPlanned}
+          monthKey={monthKey}
           categories={data.categories.filter((c) => c.type === 'EXPENSE')}
           cards={data.cards}
           onSave={(item) => {
@@ -1991,6 +2104,7 @@ function SettingsView({
                 }
 
                 let nextPlannedId = (d.plannedExpenses.reduce((m, p) => Math.max(m, p.id), 0) || 0) + 1;
+                const defaultYm = (() => { const ym = epochDayYearMonth(todayEpochDay()); return yearMonthKey(ym.year, ym.month); })();
                 const addedPlanned: PlannedExpenseItem[] = parsed.plannedExpenses.map((p) => ({
                   id: nextPlannedId++,
                   title: p.title,
@@ -2001,6 +2115,7 @@ function SettingsView({
                   cardId: null,
                   note: '',
                   dismissed: false,
+                  yearMonth: p.plannedDate != null ? (() => { const ym = epochDayYearMonth(p.plannedDate); return yearMonthKey(ym.year, ym.month); })() : defaultYm,
                 }));
 
                 let nextGoalId = (d.savingsGoals.reduce((m, g) => Math.max(m, g.id), 0) || 0) + 1;
@@ -2128,7 +2243,7 @@ function TxModal({
         </select>
       )}
       <input className="input" placeholder={T.note} value={note} onChange={(e) => setNote(e.target.value)} />
-      {type === 'EXPENSE' && (plannedExpenses ?? []).filter((p) => !p.dismissed).length > 0 && (
+      {type === 'EXPENSE' && (plannedExpenses ?? []).filter((p) => !p.dismissed && p.yearMonth === date.slice(0, 7)).length > 0 && (
         <div className="stack" style={{ gap: 6 }}>
           <label className="row-between" style={{ fontSize: 13 }}>
             <div>
@@ -2139,7 +2254,7 @@ function TxModal({
               type="checkbox"
               checked={plannedExpenseId != null}
               onChange={(e) => {
-                const activeList = (plannedExpenses ?? []).filter((p) => !p.dismissed);
+                const activeList = (plannedExpenses ?? []).filter((p) => !p.dismissed && p.yearMonth === date.slice(0, 7));
                 if (e.target.checked && activeList.length > 0) {
                   setPlannedExpenseId(activeList[0].id);
                   if (!cur) setCatId(activeList[0].categoryId);
@@ -2160,7 +2275,7 @@ function TxModal({
                 if (picked && !cur) setCatId(picked.categoryId);
               }}
             >
-              {(plannedExpenses ?? []).filter((p) => !p.dismissed).map((p) => (
+              {(plannedExpenses ?? []).filter((p) => !p.dismissed && p.yearMonth === date.slice(0, 7)).map((p) => (
                 <option key={p.id} value={p.id}>{p.title} ({formatMoney(p.estimatedCents)})</option>
               ))}
             </select>
@@ -2457,7 +2572,6 @@ function CardModal({
   onClose: () => void;
 }) {
   const [name, setName] = useState(existing?.name ?? '');
-  const [initialBal, setInitialBal] = useState(existing ? toInputText(existing.initialBalanceCents) : '0.00');
   const [monthlyBudget, setMonthlyBudget] = useState(existing && existing.monthlyBudgetCents > 0 ? toInputText(existing.monthlyBudgetCents) : '');
 
   const parseOptionalCents = (txt: string) => {
@@ -2470,7 +2584,6 @@ function CardModal({
   return (
     <Modal title={existing ? T.editCard : T.newCard} onClose={onClose}>
       <input className="input" placeholder={T.nameLabel} value={name} onChange={(e) => setName(e.target.value)} />
-      <input className="input" inputMode="decimal" placeholder={T.initialBalance} value={initialBal} onChange={(e) => setInitialBal(filterNumericInput(e.target.value, true))} />
       <input className="input" inputMode="decimal" placeholder={T.cardMonthlyBudget} value={monthlyBudget} onChange={(e) => setMonthlyBudget(filterNumericInput(e.target.value))} />
       <button
         className="btn-primary"
@@ -2479,7 +2592,7 @@ function CardModal({
           onSave({
             id: existing?.id ?? 0,
             name: name.trim(),
-            initialBalanceCents: parseOptionalCents(initialBal),
+            initialBalanceCents: 0,
             monthlyBudgetCents: Math.max(0, parseOptionalCents(monthlyBudget)),
             colorHex: existing?.colorHex ?? CATEGORY_PALETTE[0],
           });
@@ -2495,6 +2608,7 @@ function CardModal({
 
 function PlannedModal({
   existing,
+  monthKey,
   categories,
   cards,
   onSave,
@@ -2502,6 +2616,7 @@ function PlannedModal({
   onClose,
 }: {
   existing: PlannedExpenseItem | null;
+  monthKey: string;
   categories: CategoryItem[];
   cards: CardAccountItem[];
   onSave: (item: PlannedExpenseItem) => void;
@@ -2548,6 +2663,7 @@ function PlannedModal({
             cardId: paymentMethod === 'CARD' ? cardId : null,
             note: existing?.note ?? '',
             dismissed: false,
+            yearMonth: existing?.yearMonth ?? monthKey,
           });
         }}
       >

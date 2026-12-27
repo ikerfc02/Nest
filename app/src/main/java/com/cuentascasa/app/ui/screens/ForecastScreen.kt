@@ -75,6 +75,9 @@ fun ForecastScreen(viewModel: MainViewModel) {
 
     val catMap = remember(categories) { categories.associateBy { it.id } }
     val monthKey = selectedMonth.toString()
+    val prevMonthKey = selectedMonth.minusMonths(1).toString()
+    val monthPlanned = remember(planned, monthKey) { planned.filter { it.yearMonth == monthKey } }
+    val hasPrevPlanned = remember(planned, prevMonthKey) { planned.any { it.yearMonth == prevMonthKey } }
     val monthBudgets = budgets.filter { it.yearMonth == monthKey }
     val monthItems = all.filter { YearMonth.from(it.localDate) == selectedMonth }
     val summary = ForecastCalculator.summarize(monthItems)
@@ -84,7 +87,7 @@ fun ForecastScreen(viewModel: MainViewModel) {
     }
     val expectedCards = cards.sumOf { it.monthlyBudgetCents }
     val expectedTotal = expectedCash + expectedCards
-    val plannedTotal = planned.sumOf { it.estimatedCents }
+    val plannedTotal = monthPlanned.sumOf { it.estimatedCents }
 
     var showNewPlanned by remember { mutableStateOf(false) }
     var editingPlanned by remember { mutableStateOf<PlannedExpense?>(null) }
@@ -135,7 +138,7 @@ fun ForecastScreen(viewModel: MainViewModel) {
                                 )
                             }
                         }
-                        val plannedActualTotal = planned.sumOf { p ->
+                        val plannedActualTotal = monthPlanned.sumOf { p ->
                             all.filter { it.plannedExpenseId == p.id }.sumOf { it.amountCents }
                         }
                         if (plannedTotal > 0 || plannedActualTotal > 0) {
@@ -166,12 +169,22 @@ fun ForecastScreen(viewModel: MainViewModel) {
                 }
             }
 
-            if (planned.isEmpty()) {
+            if (monthPlanned.isEmpty()) {
                 item {
-                    Text(stringResource(R.string.forecast_planned_empty), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.forecast_planned_empty), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
+                        if (hasPrevPlanned) {
+                            OutlinedButton(
+                                onClick = { viewModel.copyPlannedFromPrevious(selectedMonth) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.forecast_copy_prev), color = AppColors.Purple)
+                            }
+                        }
+                    }
                 }
             } else {
-                items(planned, key = { it.id }) { item ->
+                items(monthPlanned, key = { it.id }) { item ->
                     val cat = catMap[item.categoryId]
                     val linkedTxs = remember(all, item.id) {
                         all.filter { it.plannedExpenseId == item.id }.sortedByDescending { it.date }
@@ -309,6 +322,7 @@ fun ForecastScreen(viewModel: MainViewModel) {
     if (showNewPlanned || editingPlanned != null) {
         PlannedExpenseDialog(
             existing = editingPlanned,
+            monthKey = monthKey,
             expenseCategories = categories.filter { it.type == TransactionType.EXPENSE },
             cards = cards,
             onSave = { item ->
@@ -327,6 +341,7 @@ fun ForecastScreen(viewModel: MainViewModel) {
 @Composable
 private fun PlannedExpenseDialog(
     existing: PlannedExpense?,
+    monthKey: String,
     expenseCategories: List<CategoryEntity>,
     cards: List<CardAccount>,
     onSave: (PlannedExpense) -> Unit,
@@ -403,6 +418,7 @@ private fun PlannedExpenseDialog(
                             targetDate = targetDate?.toEpochDay(),
                             paymentMethod = paymentMethod,
                             cardId = if (paymentMethod == PaymentMethod.CARD) cardId else null,
+                            yearMonth = existing?.yearMonth ?: monthKey,
                         ),
                     )
                 }

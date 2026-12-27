@@ -471,6 +471,14 @@ class MainViewModel(
         }
     }
 
+    /** Copies planned expenses from the previous month into [targetMonth]. */
+    fun copyPlannedFromPrevious(targetMonth: YearMonth) {
+        viewModelScope.launch {
+            val copied = repository.copyPlannedFromPrevious(targetMonth)
+            if (copied > 0) pushToCloud()
+        }
+    }
+
     /** Confirms a planned expense with its exact [exactCents] and [date], turning it into a real transaction. */
     fun confirmPlannedExpense(
         item: PlannedExpense,
@@ -541,6 +549,8 @@ class MainViewModel(
                         categoryId = catId,
                         targetDate = p.targetDateEpochDay,
                         paymentMethod = PaymentMethod.CARD,
+                        yearMonth = p.targetDateEpochDay?.let { YearMonth.from(LocalDate.ofEpochDay(it)).toString() }
+                            ?: YearMonth.now().toString(),
                     ),
                 )
             }

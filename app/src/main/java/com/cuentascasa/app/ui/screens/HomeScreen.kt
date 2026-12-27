@@ -104,6 +104,7 @@ fun HomeScreen(
     val budgets by viewModel.budgets.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val plannedExpenses by viewModel.plannedExpenses.collectAsStateWithLifecycle()
+    val recurringRules by viewModel.recurringRules.collectAsStateWithLifecycle()
     val forecast by viewModel.forecast.collectAsStateWithLifecycle()
     val savingsGoals by viewModel.savingsGoals.collectAsStateWithLifecycle()
     val pendingRecurring by viewModel.pendingRecurring.collectAsStateWithLifecycle()
@@ -520,7 +521,7 @@ fun HomeScreen(
                     }
                 }
                 cards.forEach { card ->
-                    val cardBal = ForecastCalculator.cardBalanceCents(card, all, refDate)
+                    val cardSpent = ForecastCalculator.cardSpentInMonthCents(card.id, monthItems)
                     Row(
                         Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
@@ -531,7 +532,7 @@ fun HomeScreen(
                     ) {
                         Text("💳 ${card.name}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (card.monthlyBudgetCents > 0) "${Money.format(cardBal)} · ${stringResource(R.string.home_budget_short, Money.format(card.monthlyBudgetCents))}" else Money.format(cardBal),
+                            if (card.monthlyBudgetCents > 0) "${stringResource(R.string.home_card_spent, Money.format(cardSpent))} · ${stringResource(R.string.home_budget_short, Money.format(card.monthlyBudgetCents))}" else stringResource(R.string.home_card_spent, Money.format(cardSpent)),
                             style = MaterialTheme.typography.bodySmall,
                             color = AppColors.Muted,
                         )
@@ -544,10 +545,8 @@ fun HomeScreen(
         }
 
         // Forecast shortcut & summary
-        val activePlanned = remember(plannedExpenses, selectedMonth) {
-            plannedExpenses.filter { p ->
-                p.targetDate == null || YearMonth.from(LocalDate.ofEpochDay(p.targetDate)) == selectedMonth
-            }
+        val activePlanned = remember(plannedExpenses, monthKey) {
+            plannedExpenses.filter { it.yearMonth == monthKey }
         }
         val plannedTotalCents = activePlanned.sumOf { it.estimatedCents }
         val expectedTotalCents = totalBudgetCents + plannedTotalCents
@@ -589,6 +588,95 @@ fun HomeScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = AppColors.Muted,
                     )
+                }
+            }
+        }
+
+        // Forecast overview table (added fixed + planned expenses)
+        val activeFixedExpenses = remember(recurringRules) {
+            recurringRules.filter { it.active && it.type == TransactionType.EXPENSE }
+        }
+        if (activeFixedExpenses.isNotEmpty() || activePlanned.isNotEmpty()) {
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = AppColors.Surface),
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.home_forecast_table_title), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    if (activeFixedExpenses.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(stringResource(R.string.home_forecast_fixed_added), style = MaterialTheme.typography.labelMedium, color = AppColors.Purple, fontWeight = FontWeight.Bold)
+                            Text(Money.format(activeFixedExpenses.sumOf { it.amountCents }), style = MaterialTheme.typography.labelMedium, color = AppColors.Purple, fontWeight = FontWeight.Bold)
+                        }
+                        activeFixedExpenses.forEach { rule ->
+                            val cat = catMap[rule.categoryId]
+                            val label = rule.note.ifBlank { cat?.let { categoryLabel(it) } ?: "—" }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("🔁 $label", style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
+                                Text(Money.format(rule.amountCents), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    if (activeFixedExpenses.isNotEmpty() && activePlanned.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(AppColors.SurfaceHigh))
+                    }
+                    if (activePlanned.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(stringResource(R.string.home_forecast_planned_added), style = MaterialTheme.typography.labelMedium, color = AppColors.Mustard, fontWeight = FontWeight.Bold)
+                            Text(Money.format(plannedTotalCents), style = MaterialTheme.typography.labelMedium, color = AppColors.Mustard, fontWeight = FontWeight.Bold)
+                        }
+                        activePlanned.forEach { p ->
+                            val spentOnPlanned = all.filter { it.plannedExpenseId == p.id }.sumOf { it.amountCents }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("📌 ${p.title}", style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
+                                Text("${Money.format(spentOnPlanned)} / ${Money.format(p.estimatedCents)}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Monthly summary by category & by card
+        val allCategoryExpenses = remember(monthItems) { ForecastCalculator.expensesByCategory(monthItems) }
+        Card(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = AppColors.Surface),
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.home_monthly_summary_title, monthName(selectedMonth.month)),
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
+                )
+                Text(stringResource(R.string.home_summary_by_category), style = MaterialTheme.typography.labelMedium, color = AppColors.Purple, fontWeight = FontWeight.Bold)
+                if (allCategoryExpenses.isEmpty()) {
+                    Text(stringResource(R.string.home_summary_empty), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
+                } else {
+                    allCategoryExpenses.forEach { (catId, cents) ->
+                        val cat = catMap[catId]
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(cat?.let { categoryLabel(it) } ?: "—", style = MaterialTheme.typography.bodySmall)
+                            Text(Money.format(cents), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                if (cards.isNotEmpty()) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(AppColors.SurfaceHigh))
+                    Text(stringResource(R.string.home_summary_by_card), style = MaterialTheme.typography.labelMedium, color = AppColors.Sage, fontWeight = FontWeight.Bold)
+                    cards.forEach { card ->
+                        val cardSpent = ForecastCalculator.cardSpentInMonthCents(card.id, monthItems)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("💳 ${card.name}", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                if (card.monthlyBudgetCents > 0) "${Money.format(cardSpent)} / ${Money.format(card.monthlyBudgetCents)}" else Money.format(cardSpent),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                 }
             }
         }

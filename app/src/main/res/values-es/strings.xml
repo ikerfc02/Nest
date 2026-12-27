@@ -303,4 +303,13 @@
     <string name="nav_forecast_short">Prev.</string>
     <string name="savings_total_saved">Total ahorrado</string>
     <string name="home_net_worth_breakdown">Bruto banco: %1$s − Sobres: %2$s = %3$s</string>
+    <string name="forecast_copy_prev">Copiar del mes anterior</string>
+    <string name="home_card_spent">Gastado: %1$s</string>
+    <string name="home_forecast_table_title">Tabla de previsión</string>
+    <string name="home_forecast_fixed_added">Gastos fijos ya añadidos</string>
+    <string name="home_forecast_planned_added">Gastos previstos añadidos</string>
+    <string name="home_monthly_summary_title">Resumen %1$s</string>
+    <string name="home_summary_by_category">Por categorías</string>
+    <string name="home_summary_by_card">Por tarjetas</string>
+    <string name="home_summary_empty">Aún no hay gastos registrados este mes.</string>
 </resources>

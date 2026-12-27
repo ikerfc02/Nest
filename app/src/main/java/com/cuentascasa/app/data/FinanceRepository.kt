@@ -138,6 +138,33 @@ class FinanceRepository(private val db: AppDatabase) {
     /** Deletes/dismisses a planned expense. */
     suspend fun deletePlannedExpense(item: PlannedExpense) = plannedDao.delete(item)
 
+    /**
+     * Copies planned expenses from the month prior to [targetMonth] into [targetMonth],
+     * skipping any whose title (case-insensitive) already exists in [targetMonth].
+     */
+    suspend fun copyPlannedFromPrevious(targetMonth: YearMonth): Int = db.withTransaction {
+        val prevKey = targetMonth.minusMonths(1).toString()
+        val targetKey = targetMonth.toString()
+        val all = plannedDao.getAll()
+        val existingTitles = all
+            .filter { it.yearMonth == targetKey }
+            .map { it.title.trim().lowercase() }
+            .toSet()
+        val toCopy = all.filter {
+            it.yearMonth == prevKey && it.title.trim().lowercase() !in existingTitles
+        }
+        toCopy.forEach { src ->
+            plannedDao.upsert(
+                src.copy(
+                    id = 0L,
+                    targetDate = null,
+                    yearMonth = targetKey,
+                ),
+            )
+        }
+        toCopy.size
+    }
+
     /** Converts a planned expense into a real transaction with [exactCents] and [date], then deletes it. */
     suspend fun confirmPlannedExpense(
         item: PlannedExpense,

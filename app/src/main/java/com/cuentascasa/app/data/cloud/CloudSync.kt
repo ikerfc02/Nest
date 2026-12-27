@@ -283,6 +283,7 @@ class CloudSync(context: Context) {
                 "targetDate" to p.targetDate,
                 "paymentMethod" to p.paymentMethod,
                 "cardId" to p.cardId,
+                "yearMonth" to p.yearMonth,
             )
         },
     )
@@ -369,6 +370,7 @@ class CloudSync(context: Context) {
                 targetDate = (m["targetDate"] as? Number)?.toLong(),
                 paymentMethod = (m["paymentMethod"] as? String) ?: "CASH",
                 cardId = (m["cardId"] as? Number)?.toLong(),
+                yearMonth = (m["yearMonth"] as? String)?.takeIf { it.isNotBlank() } ?: java.time.YearMonth.now().toString(),
             )
         }
         return BackupData(

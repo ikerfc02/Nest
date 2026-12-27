@@ -277,6 +277,7 @@ data class PlannedExpense(
     val targetDate: Long? = null,
     val paymentMethod: PaymentMethod = PaymentMethod.CASH,
     val cardId: Long? = null,
+    val yearMonth: String = java.time.YearMonth.now().toString(),
 )
 
 /**

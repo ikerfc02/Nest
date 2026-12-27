@@ -225,9 +225,6 @@ fun CardEditorDialog(
     onDismiss: () -> Unit,
 ) {
     var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
-    var balanceText by remember(existing) {
-        mutableStateOf(existing?.let { Money.toInputText(it.initialBalanceCents) } ?: "0.00")
-    }
     var budgetText by remember(existing) {
         mutableStateOf(
             if (existing != null && existing.monthlyBudgetCents > 0) Money.toInputText(existing.monthlyBudgetCents) else "",
@@ -246,15 +243,6 @@ fun CardEditorDialog(
                     onValueChange = { name = it; error = false },
                     label = { Text(stringResource(R.string.cat_name_label)) },
                     isError = error,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = balanceText,
-                    onValueChange = { balanceText = Money.filterNumericInput(it, allowNegative = true) },
-                    label = { Text(stringResource(R.string.card_initial_balance)) },
-                    suffix = { Text("€") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -285,13 +273,12 @@ fun CardEditorDialog(
                 if (trimmed.isEmpty()) {
                     error = true
                 } else {
-                    val initCents = parseSignedCentsOrZero(balanceText)
                     val budgetCents = Money.parseToCents(budgetText) ?: 0L
                     onSave(
                         CardAccount(
                             id = existing?.id ?: 0L,
                             name = trimmed,
-                            initialBalanceCents = initCents,
+                            initialBalanceCents = 0L,
                             monthlyBudgetCents = budgetCents,
                             colorHex = colorHex,
                         ),

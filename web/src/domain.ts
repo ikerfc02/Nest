@@ -205,7 +205,17 @@ export function cardBalanceCents(card: CardAccountItem, all: TransactionItem[], 
       delta += t.type === 'INCOME' ? t.amountCents : -t.amountCents;
     }
   }
-  return card.initialBalanceCents + delta;
+  return delta;
+}
+
+export function cardSpentInMonthCents(cardId: number, monthItems: TransactionItem[]): number {
+  let sum = 0;
+  for (const t of monthItems) {
+    if (t.type === 'EXPENSE' && (t.paymentMethod ?? 'CARD') === 'CARD' && t.cardId === cardId) {
+      sum += t.amountCents;
+    }
+  }
+  return sum;
 }
 
 export function cashBalanceCents(all: TransactionItem[], upToDay: number): number {
@@ -218,12 +228,8 @@ export function cashBalanceCents(all: TransactionItem[], upToDay: number): numbe
   return sum;
 }
 
-export function totalNetWorthCents(cards: CardAccountItem[], all: TransactionItem[], upToDay: number): number {
-  const cardsSum = cards.reduce((acc, c) => acc + cardBalanceCents(c, all, upToDay), 0);
-  const unassignedCardDelta = all
-    .filter((t) => t.date <= upToDay && (t.paymentMethod ?? 'CARD') === 'CARD' && t.cardId == null)
-    .reduce((acc, t) => acc + (t.type === 'INCOME' ? t.amountCents : -t.amountCents), 0);
-  return cardsSum + unassignedCardDelta + cashBalanceCents(all, upToDay);
+export function totalNetWorthCents(_cards: CardAccountItem[], all: TransactionItem[], upToDay: number): number {
+  return currentBalance(all, upToDay);
 }
 
 /**
@@ -435,17 +441,25 @@ export function normalizeNestData(rawObj: unknown): NestData {
     colorHex: Number(c.colorHex ?? 0xffb79ced),
   }));
   const rawPlanned = Array.isArray(parsed.plannedExpenses) ? parsed.plannedExpenses : [];
-  const plannedExpenses: PlannedExpenseItem[] = rawPlanned.map((p: Record<string, unknown>) => ({
-    id: Number(p.id),
-    title: String(p.title ?? ''),
-    estimatedCents: Number(p.estimatedCents ?? 0),
-    categoryId: Number(p.categoryId ?? 11),
-    plannedDate: p.plannedDate != null ? Number(p.plannedDate) : null,
-    paymentMethod: p.paymentMethod === 'CASH' ? 'CASH' : 'CARD',
-    cardId: p.cardId != null ? Number(p.cardId) : null,
-    note: String(p.note ?? ''),
-    dismissed: Boolean(p.dismissed),
-  }));
+  const todayYm = epochDayYearMonth(todayEpochDay());
+  const defaultPlannedYm = yearMonthKey(todayYm.year, todayYm.month);
+  const plannedExpenses: PlannedExpenseItem[] = rawPlanned.map((p: Record<string, unknown>) => {
+    const pDate = p.plannedDate != null ? Number(p.plannedDate) : null;
+    const rawYm = typeof p.yearMonth === 'string' && p.yearMonth.trim() ? p.yearMonth.trim() : '';
+    const derivedYm = pDate != null ? (() => { const ym = epochDayYearMonth(pDate); return yearMonthKey(ym.year, ym.month); })() : defaultPlannedYm;
+    return {
+      id: Number(p.id),
+      title: String(p.title ?? ''),
+      estimatedCents: Number(p.estimatedCents ?? 0),
+      categoryId: Number(p.categoryId ?? 11),
+      plannedDate: pDate,
+      paymentMethod: p.paymentMethod === 'CASH' ? 'CASH' : 'CARD',
+      cardId: p.cardId != null ? Number(p.cardId) : null,
+      note: String(p.note ?? ''),
+      dismissed: Boolean(p.dismissed),
+      yearMonth: rawYm || derivedYm,
+    };
+  });
 
   return {
     formatVersion: 5,

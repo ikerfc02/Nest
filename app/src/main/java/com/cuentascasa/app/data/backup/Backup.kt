@@ -129,6 +129,7 @@ data class PlannedExpenseBackup(
     val targetDate: Long? = null,
     val paymentMethod: String = PaymentMethod.CASH.name,
     val cardId: Long? = null,
+    val yearMonth: String = java.time.YearMonth.now().toString(),
 )
 
 /** Converts between database entities, [BackupData] and its JSON text. */
@@ -202,7 +203,7 @@ object BackupCodec {
                 CardBackup(it.id, it.name, it.initialBalanceCents, it.monthlyBudgetCents, it.colorHex)
             },
             plannedExpenses = plannedExpenses.map {
-                PlannedExpenseBackup(it.id, it.title, it.estimatedCents, it.categoryId, it.targetDate, it.paymentMethod.name, it.cardId)
+                PlannedExpenseBackup(it.id, it.title, it.estimatedCents, it.categoryId, it.targetDate, it.paymentMethod.name, it.cardId, it.yearMonth)
             },
         )
 
@@ -315,7 +316,8 @@ object BackupCodec {
     /** Converts validated planned expenses back to entities. */
     fun toPlannedExpenses(data: BackupData): List<PlannedExpense> = data.plannedExpenses.map {
         val pm = enumOrNull<PaymentMethod>(it.paymentMethod) ?: PaymentMethod.CASH
-        PlannedExpense(it.id, it.title, it.estimatedCents, it.categoryId, it.targetDate, pm, it.cardId)
+        val ym = it.yearMonth.ifBlank { java.time.YearMonth.now().toString() }
+        PlannedExpense(it.id, it.title, it.estimatedCents, it.categoryId, it.targetDate, pm, it.cardId, ym)
     }
 
     /** Formats all [transactions] into a standard CSV string for spreadsheet export. */

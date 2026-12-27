@@ -195,11 +195,18 @@ object ForecastCalculator {
     /** Current balance of [card] up to [today] (initial balance + card income - card expenses). */
     fun cardBalanceCents(card: CardAccount, all: List<TransactionEntity>, today: LocalDate): Long {
         val todayDay = today.toEpochDay()
-        val delta = all
+        return all
             .filter { it.date <= todayDay && it.paymentMethod == PaymentMethod.CARD && it.cardId == card.id }
             .sumOf { it.signedCents }
-        return card.initialBalanceCents + delta
     }
+
+    /**
+     * Computes total expenses (in cents) charged to [cardId] within [monthItems].
+     */
+    fun cardSpentInMonthCents(cardId: Long, monthItems: List<TransactionEntity>): Long =
+        monthItems
+            .filter { it.type == TransactionType.EXPENSE && it.paymentMethod == PaymentMethod.CARD && it.cardId == cardId }
+            .sumOf { it.amountCents }
 
     /** Cash balance up to [today] (all CASH income minus CASH expenses). */
     fun cashBalanceCents(all: List<TransactionEntity>, today: LocalDate): Long {
@@ -209,7 +216,7 @@ object ForecastCalculator {
 
     /** Total net worth = sum of all card initial balances + all transactions (cash & card) up to [today]. */
     fun totalNetWorthCents(cards: List<CardAccount>, all: List<TransactionEntity>, today: LocalDate): Long =
-        cards.sumOf { it.initialBalanceCents } + currentBalance(all, today)
+        currentBalance(all, today)
 
     /**
      * Builds the 12-month expense matrix and yearly totals for [year].

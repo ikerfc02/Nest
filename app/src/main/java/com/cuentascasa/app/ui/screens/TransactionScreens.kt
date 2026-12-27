@@ -448,8 +448,10 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
             },
             onCardChange = { cardId = it },
         )
-        if (form.type == TransactionType.EXPENSE && plannedExpenses.isNotEmpty()) {
-            val selectedPlanned = plannedExpenses.firstOrNull { it.id == plannedExpenseId }
+        val dateMonthKey = YearMonth.from(form.date).toString()
+        val monthPlanned = plannedExpenses.filter { it.yearMonth == dateMonthKey }
+        if (form.type == TransactionType.EXPENSE && monthPlanned.isNotEmpty()) {
+            val selectedPlanned = monthPlanned.firstOrNull { it.id == plannedExpenseId }
             Card(
                 Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -469,7 +471,7 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
                             checked = plannedExpenseId != null,
                             onCheckedChange = { enabled ->
                                 if (enabled) {
-                                    val first = plannedExpenses.first()
+                                    val first = monthPlanned.first()
                                     plannedExpenseId = first.id
                                     if (existing == null) form.categoryId = first.categoryId
                                 } else {
@@ -482,10 +484,10 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
                         DropdownField(
                             label = stringResource(R.string.tx_planned_select),
                             selectedText = selectedPlanned?.title ?: "",
-                            options = plannedExpenses.map { it.id to "${it.title} (${Money.format(it.estimatedCents)})" },
+                            options = monthPlanned.map { it.id to "${it.title} (${Money.format(it.estimatedCents)})" },
                             onSelect = { id ->
                                 plannedExpenseId = id
-                                plannedExpenses.firstOrNull { it.id == id }?.let { picked ->
+                                monthPlanned.firstOrNull { it.id == id }?.let { picked ->
                                     if (existing == null) form.categoryId = picked.categoryId
                                 }
                             },
