@@ -37,6 +37,7 @@ html, body {
   color: var(--cream);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 .layout-frame {
@@ -53,6 +54,7 @@ html, body {
   margin: 0 auto;
   min-height: 100dvh;
   padding: 18px 16px 92px;
+  overflow-x: hidden;
 }
 
 .home-desktop-grid {
@@ -187,9 +189,9 @@ html, body {
   background: var(--surface); border: 1px solid var(--divider); border-radius: 22px; padding: 20px;
 }
 
-.matrix-wrap { display: flex; gap: 8px; }
+.matrix-wrap { display: flex; gap: 8px; max-width: 100%; min-width: 0; overflow: hidden; }
 .matrix-left { width: 120px; flex-shrink: 0; }
-.matrix-scroll { flex: 1; overflow-x: auto; }
+.matrix-scroll { flex: 1; min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .matrix-cell { height: 36px; display: flex; align-items: center; font-size: 12px; border-bottom: 1px solid var(--divider); }
 .matrix-num { width: 74px; flex-shrink: 0; justify-content: flex-end; padding: 0 4px; }
 

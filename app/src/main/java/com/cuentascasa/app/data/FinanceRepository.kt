@@ -18,6 +18,7 @@ class FinanceRepository(private val db: AppDatabase) {
     private val budgetDao = db.budgetDao()
     private val savingsDao = db.savingsDao()
     private val cardDao = db.cardDao()
+    private val cardBudgetDao = db.cardBudgetDao()
     private val plannedDao = db.plannedExpenseDao()
 
     /** All categories (built-in and user-created). */
@@ -37,6 +38,9 @@ class FinanceRepository(private val db: AppDatabase) {
 
     /** All bank cards. */
     val cards: Flow<List<CardAccount>> = cardDao.observeAll()
+
+    /** All monthly budgets for bank cards. */
+    val cardBudgets: Flow<List<CardBudget>> = cardBudgetDao.observeAll()
 
     /** All pending planned expenses. */
     val plannedExpenses: Flow<List<PlannedExpense>> = plannedDao.observeAll()
@@ -124,11 +128,34 @@ class FinanceRepository(private val db: AppDatabase) {
     /** Saves or updates a bank card. */
     suspend fun saveCard(card: CardAccount): Long = cardDao.upsert(card)
 
+    /** Saves a bank card and its monthly budget for [yearMonth] atomically. */
+    suspend fun saveCardWithMonthBudget(card: CardAccount, yearMonth: String, limitCents: Long) = db.withTransaction {
+        val cardId = cardDao.upsert(card.copy(monthlyBudgetCents = 0L))
+        val effectiveId = if (card.id > 0L) card.id else cardId
+        cardBudgetDao.upsert(CardBudget(cardId = effectiveId, yearMonth = yearMonth, limitCents = limitCents))
+    }
+
+    /** Deletes a card budget only for [yearMonth], keeping the card and other months intact. */
+    suspend fun deleteCardBudget(cardId: Long, yearMonth: String) =
+        cardBudgetDao.deleteByCardAndMonth(cardId, yearMonth)
+
+    /** Copies card budgets from the previous month into [targetMonth]. */
+    suspend fun copyCardBudgetsFromPrevious(targetMonth: YearMonth): Int = db.withTransaction {
+        val prevKey = targetMonth.minusMonths(1).toString()
+        val targetKey = targetMonth.toString()
+        val allBudgets = cardBudgetDao.getAll()
+        val existingCardIds = allBudgets.filter { it.yearMonth == targetKey }.map { it.cardId }.toSet()
+        val toCopy = allBudgets.filter { it.yearMonth == prevKey && it.cardId !in existingCardIds }
+        toCopy.forEach { cardBudgetDao.upsert(it.copy(yearMonth = targetKey)) }
+        toCopy.size
+    }
+
     /** Deletes a bank card (unlinks its transactions/rules/planned items). */
     suspend fun deleteCard(card: CardAccount) = db.withTransaction {
         transactionDao.getAll().filter { it.cardId == card.id }.forEach { transactionDao.update(it.copy(cardId = null)) }
         recurringDao.getAll().filter { it.cardId == card.id }.forEach { recurringDao.update(it.copy(cardId = null)) }
         plannedDao.getAll().filter { it.cardId == card.id }.forEach { plannedDao.upsert(it.copy(cardId = null)) }
+        cardBudgetDao.deleteByCardId(card.id)
         cardDao.delete(card)
     }
 
@@ -247,6 +274,7 @@ class FinanceRepository(private val db: AppDatabase) {
             categories = categoryDao.getAll(),
             savingsGoals = savingsDao.getAll(),
             cards = cardDao.getAll(),
+            cardBudgets = cardBudgetDao.getAll(),
             plannedExpenses = plannedDao.getAll(),
         )
     }
@@ -265,10 +293,12 @@ class FinanceRepository(private val db: AppDatabase) {
         budgetDao.deleteAll()
         savingsDao.deleteAll()
         cardDao.deleteAll()
+        cardBudgetDao.deleteAll()
         plannedDao.deleteAll()
         categoryDao.deleteAll()
         categoryDao.insertAll(BackupCodec.toCategories(data))
         cardDao.insertAll(BackupCodec.toCards(data))
+        cardBudgetDao.insertAll(BackupCodec.toCardBudgets(data))
         recurringDao.insertAll(BackupCodec.toRules(data))
         transactionDao.insertAll(BackupCodec.toTransactions(data))
         budgetDao.insertAll(BackupCodec.toBudgets(data))

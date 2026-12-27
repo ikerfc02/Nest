@@ -65,6 +65,12 @@ export interface CardAccountItem {
   colorHex: number;
 }
 
+export interface CardBudgetItem {
+  cardId: number;
+  yearMonth: string;
+  limitCents: number;
+}
+
 /** Future planned expense with estimated amount and optional date. */
 export interface PlannedExpenseItem {
   id: number;
@@ -98,6 +104,7 @@ export interface NestData {
   budgets: BudgetItem[];
   savingsGoals: SavingsGoalItem[];
   cards: CardAccountItem[];
+  cardBudgets?: CardBudgetItem[];
   plannedExpenses: PlannedExpenseItem[];
 }
 

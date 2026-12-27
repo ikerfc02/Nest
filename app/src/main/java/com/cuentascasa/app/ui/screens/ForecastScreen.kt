@@ -68,6 +68,7 @@ fun ForecastScreen(viewModel: MainViewModel) {
     val all by viewModel.allTransactions.collectAsStateWithLifecycle()
     val budgets by viewModel.budgets.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
+    val cardBudgets by viewModel.cardBudgets.collectAsStateWithLifecycle()
     val planned by viewModel.plannedExpenses.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val forecast by viewModel.forecast.collectAsStateWithLifecycle()
@@ -85,7 +86,9 @@ fun ForecastScreen(viewModel: MainViewModel) {
     val expectedCash = monthBudgets.sumOf {
         it.limitCents + ForecastCalculator.budgetCarryOverCents(it.categoryId, budgets, all, selectedMonth)
     }
-    val expectedCards = cards.sumOf { it.monthlyBudgetCents }
+    val expectedCards = remember(cardBudgets, monthKey) {
+        cardBudgets.filter { it.yearMonth == monthKey }.sumOf { it.limitCents }
+    }
     val expectedTotal = expectedCash + expectedCards
     val plannedTotal = monthPlanned.sumOf { it.estimatedCents }
 

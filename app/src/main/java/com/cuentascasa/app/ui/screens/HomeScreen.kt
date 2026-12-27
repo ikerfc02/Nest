@@ -103,6 +103,7 @@ fun HomeScreen(
     val all by viewModel.allTransactions.collectAsStateWithLifecycle()
     val budgets by viewModel.budgets.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
+    val cardBudgets by viewModel.cardBudgets.collectAsStateWithLifecycle()
     val plannedExpenses by viewModel.plannedExpenses.collectAsStateWithLifecycle()
     val recurringRules by viewModel.recurringRules.collectAsStateWithLifecycle()
     val forecast by viewModel.forecast.collectAsStateWithLifecycle()
@@ -157,14 +158,21 @@ fun HomeScreen(
     val rawCardsPlusCash = remember(cards, all, refDate) { ForecastCalculator.totalNetWorthCents(cards, all, refDate) }
     val cashBalanceRawCents = remember(all, refDate) { ForecastCalculator.cashBalanceCents(all, refDate) }
     val totalCardsBalanceCents = rawCardsPlusCash - cashBalanceRawCents - allocatedCashEnvelopesCents
-    val totalCardsBudgetCents = cards.sumOf { it.monthlyBudgetCents }
+    val monthCardBudgets = remember(cardBudgets, monthKey) { cardBudgets.filter { it.yearMonth == monthKey } }
+    val cardBudgetMap = remember(monthCardBudgets) { monthCardBudgets.associate { it.cardId to it.limitCents } }
+    val hasPrevCardBudgets = remember(cardBudgets, prevMonthKey) { cardBudgets.any { it.yearMonth == prevMonthKey } }
+    val totalCardsBudgetCents = monthCardBudgets.sumOf { it.limitCents }
+    val cardsShownCents = if (totalCardsBudgetCents > 0L) totalCardsBudgetCents - monthCardExpenseCents else totalCardsBalanceCents
+    val monthCards = remember(cards, cardBudgetMap, monthItems) {
+        cards.filter { cardBudgetMap.containsKey(it.id) || ForecastCalculator.cardSpentInMonthCents(it.id, monthItems) > 0L }
+    }
 
     // Master envelope tracks cash envelopes when configured, else total balance including prior month.
     val masterSpentCents = if (hasBudgets) monthCashExpenseCents else summary.expenseCents
     val referenceCents = if (hasBudgets) totalBudgetCents.coerceAtLeast(1L) else (balanceAtEndOfSelected + summary.expenseCents).coerceAtLeast(1L)
     val remainingCents = if (hasBudgets) totalBudgetCents - monthCashExpenseCents else balanceAtEndOfSelected
     val cashShownCents = if (hasBudgets) remainingCents else cashBalanceRawCents
-    val netWorthCents = totalCardsBalanceCents + cashShownCents
+    val netWorthCents = cashShownCents + cardsShownCents
     val spentRatio = (masterSpentCents.toFloat() / referenceCents).coerceIn(0f, 1f)
     val dayMarker = when {
         isCurrentMonth -> today.dayOfMonth.toFloat() / daysInMonth
@@ -200,142 +208,90 @@ fun HomeScreen(
                 }
             }
 
-        // Master envelope
-        EnvelopeSurface(
-            backgroundColor = if (hasBudgets) AppColors.Purple else AppColors.Mustard,
-            flapHeight = 28.dp,
-            bottomCorner = 24.dp,
+        // Net worth & cash vs card budgets (replaces general master envelopes)
+        Card(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = AppColors.Surface),
         ) {
-            Text(
-                stringResource(if (hasBudgets) R.string.home_master_budget else R.string.home_master_general).uppercase(),
-                color = AppColors.EnvelopeInk.copy(alpha = 0.75f),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                Money.format(remainingCents),
-                color = AppColors.EnvelopeInk,
-                fontSize = 38.sp,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-            )
-            val subtitle = if (hasBudgets) {
-                stringResource(R.string.home_master_budget_sub, Money.format(totalBudgetCents), Money.format(masterSpentCents))
-            } else {
-                stringResource(R.string.home_master_general_sub, Money.format(masterSpentCents), (spentRatio * 100).toInt())
-            }
-            Text(
-                subtitle,
-                color = AppColors.EnvelopeInk.copy(alpha = 0.78f),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-            )
-            EnvelopeProgressTrack(progress = spentRatio, dayMarker = dayMarker)
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    stringResource(R.string.home_spent_pct, (spentRatio * 100).toInt()),
-                    color = AppColors.EnvelopeInk, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                )
-                if (isCurrentMonth) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.home_net_worth), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                     Text(
-                        stringResource(R.string.home_today_pct, today.dayOfMonth, daysInMonth),
-                        color = AppColors.EnvelopeInk, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                        Money.format(netWorthCents),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (netWorthCents >= 0) AppColors.Sage else AppColors.Salmon,
                     )
                 }
-            }
-            if (isCurrentMonth) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.Black.copy(alpha = 0.13f))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        stringResource(if (aheadOfPace) R.string.home_pace_warn else R.string.home_pace_ok),
-                        color = AppColors.EnvelopeInk, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        stringResource(R.string.home_daily_left, Money.format(dailyAllowanceCents)),
-                        color = AppColors.EnvelopeInk, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold,
-                    )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceHigh).padding(10.dp)) {
+                        Text("💵 ${stringResource(R.string.home_cash_label)}", style = MaterialTheme.typography.labelSmall, color = AppColors.Muted)
+                        Text(Money.format(cashShownCents), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(
+                            stringResource(R.string.home_budget_short, Money.format(totalBudgetCents)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AppColors.Muted,
+                        )
+                    }
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceHigh).padding(10.dp)) {
+                        Text("💳 ${stringResource(R.string.home_cards_label)}", style = MaterialTheme.typography.labelSmall, color = AppColors.Muted)
+                        Text(Money.format(cardsShownCents), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(
+                            stringResource(R.string.home_budget_short, Money.format(totalCardsBudgetCents)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AppColors.Muted,
+                        )
+                    }
                 }
-            }
-        }
-
-        // Master bank / cards envelope
-        val bankOverBudget = totalCardsBudgetCents > 0L && monthCardExpenseCents > totalCardsBudgetCents
-        val bankRefCents = if (totalCardsBudgetCents > 0L) totalCardsBudgetCents.coerceAtLeast(1L) else (totalCardsBalanceCents + monthCardExpenseCents).coerceAtLeast(1L)
-        val bankSpentRatio = (monthCardExpenseCents.toFloat() / bankRefCents).coerceIn(0f, 1f)
-        val bankDailyAllowance = if (totalCardsBudgetCents > 0L) (totalCardsBudgetCents - monthCardExpenseCents).coerceAtLeast(0L) / daysLeft else totalCardsBalanceCents.coerceAtLeast(0L) / daysLeft
-        val bankAheadOfPace = isCurrentMonth && bankSpentRatio > dayMarker
-        EnvelopeSurface(
-            backgroundColor = if (bankOverBudget) AppColors.Salmon else AppColors.Sage,
-            flapHeight = 24.dp,
-            bottomCorner = 24.dp,
-        ) {
-            Text(
-                stringResource(R.string.home_master_bank).uppercase(),
-                color = AppColors.EnvelopeInk.copy(alpha = 0.75f),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            val bankShownCents = if (totalCardsBudgetCents > 0L) totalCardsBudgetCents - monthCardExpenseCents else totalCardsBalanceCents
-            Text(
-                Money.format(bankShownCents),
-                color = AppColors.EnvelopeInk,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-            )
-            val bankSubtitle = if (totalCardsBudgetCents > 0L) {
-                stringResource(R.string.home_master_budget_sub, Money.format(totalCardsBudgetCents), Money.format(monthCardExpenseCents))
-            } else {
-                stringResource(R.string.home_master_bank_no_budget, Money.format(monthCardExpenseCents))
-            }
-            Text(
-                bankSubtitle,
-                color = AppColors.EnvelopeInk.copy(alpha = 0.78f),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-            )
-            EnvelopeProgressTrack(progress = bankSpentRatio, dayMarker = dayMarker)
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    stringResource(R.string.home_spent_pct, (bankSpentRatio * 100).toInt()),
-                    color = AppColors.EnvelopeInk, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                )
-                if (isCurrentMonth) {
-                    Text(
-                        stringResource(R.string.home_daily_left, Money.format(bankDailyAllowance)),
-                        color = AppColors.EnvelopeInk, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                    )
+                if (totalCardsBudgetCents > 0 || monthCardExpenseCents > 0) {
+                    val cardRatio = if (totalCardsBudgetCents > 0) (monthCardExpenseCents.toFloat() / totalCardsBudgetCents).coerceIn(0f, 1f) else 1f
+                    val barColor = if (totalCardsBudgetCents > 0 && monthCardExpenseCents > totalCardsBudgetCents) AppColors.Salmon else AppColors.Purple
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                stringResource(R.string.home_cards_spent_vs_budget, Money.format(monthCardExpenseCents), Money.format(totalCardsBudgetCents)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AppColors.Muted,
+                            )
+                            if (totalCardsBudgetCents > 0) {
+                                Text("${(cardRatio * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = barColor)
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(999.dp)).background(AppColors.SurfaceHigh)) {
+                            Box(Modifier.fillMaxWidth(cardRatio).height(7.dp).clip(RoundedCornerShape(999.dp)).background(barColor))
+                        }
+                    }
                 }
-            }
-            if (isCurrentMonth && totalCardsBudgetCents > 0L) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.Black.copy(alpha = 0.13f))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        stringResource(if (bankAheadOfPace) R.string.home_pace_warn else R.string.home_pace_ok),
-                        color = AppColors.EnvelopeInk, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        stringResource(R.string.home_cards_spent_vs_budget, Money.format(monthCardExpenseCents), Money.format(totalCardsBudgetCents)),
-                        color = AppColors.EnvelopeInk, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold,
-                    )
+                monthCards.forEach { card ->
+                    val cardBudget = cardBudgetMap[card.id] ?: 0L
+                    val cardSpent = ForecastCalculator.cardSpentInMonthCents(card.id, monthItems)
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { editingCard = card }
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("💳 ${card.name}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (cardBudget > 0) "${stringResource(R.string.home_card_spent, Money.format(cardSpent))} · ${stringResource(R.string.home_budget_short, Money.format(cardBudget))}" else stringResource(R.string.home_card_spent, Money.format(cardSpent)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AppColors.Muted,
+                        )
+                    }
+                }
+                if (monthCardBudgets.isEmpty() && hasPrevCardBudgets) {
+                    OutlinedButton(
+                        onClick = { viewModel.copyCardBudgetsFromPrevious(selectedMonth) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.home_copy_prev_cards), color = AppColors.Purple)
+                    }
+                }
+                TextButton(onClick = { showNewCardDialog = true }, modifier = Modifier.align(Alignment.End)) {
+                    Text("+ ${stringResource(R.string.action_add_card)}", color = AppColors.Purple)
                 }
             }
         }
@@ -454,97 +410,6 @@ fun HomeScreen(
             PendingRecurringCard(pendingRecurring, catMap)
         }
 
-        // Net worth & cash vs card budgets
-        Card(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = AppColors.Surface),
-        ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.home_net_worth), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                    Text(
-                        Money.format(netWorthCents),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (netWorthCents >= 0) AppColors.Sage else AppColors.Salmon,
-                    )
-                }
-                if (allocatedCashEnvelopesCents > 0L) {
-                    Text(
-                        stringResource(
-                            R.string.home_net_worth_breakdown,
-                            Money.format(rawCardsPlusCash - cashBalanceRawCents),
-                            Money.format(allocatedCashEnvelopesCents),
-                            Money.format(totalCardsBalanceCents),
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AppColors.Muted,
-                    )
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceHigh).padding(10.dp)) {
-                        Text("💵 ${stringResource(R.string.home_cash_label)}", style = MaterialTheme.typography.labelSmall, color = AppColors.Muted)
-                        Text(Money.format(cashShownCents), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text(
-                            stringResource(R.string.home_budget_short, Money.format(totalBudgetCents)),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AppColors.Muted,
-                        )
-                    }
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceHigh).padding(10.dp)) {
-                        Text("💳 ${stringResource(R.string.home_cards_label)}", style = MaterialTheme.typography.labelSmall, color = AppColors.Muted)
-                        Text(Money.format(totalCardsBalanceCents), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text(
-                            stringResource(R.string.home_budget_short, Money.format(totalCardsBudgetCents)),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AppColors.Muted,
-                        )
-                    }
-                }
-                if (totalCardsBudgetCents > 0 || monthCardExpenseCents > 0) {
-                    val cardRatio = if (totalCardsBudgetCents > 0) (monthCardExpenseCents.toFloat() / totalCardsBudgetCents).coerceIn(0f, 1f) else 1f
-                    val barColor = if (totalCardsBudgetCents > 0 && monthCardExpenseCents > totalCardsBudgetCents) AppColors.Salmon else AppColors.Purple
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(
-                                stringResource(R.string.home_cards_spent_vs_budget, Money.format(monthCardExpenseCents), Money.format(totalCardsBudgetCents)),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = AppColors.Muted,
-                            )
-                            if (totalCardsBudgetCents > 0) {
-                                Text("${(cardRatio * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = barColor)
-                            }
-                        }
-                        Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(999.dp)).background(AppColors.SurfaceHigh)) {
-                            Box(Modifier.fillMaxWidth(cardRatio).height(7.dp).clip(RoundedCornerShape(999.dp)).background(barColor))
-                        }
-                    }
-                }
-                cards.forEach { card ->
-                    val cardSpent = ForecastCalculator.cardSpentInMonthCents(card.id, monthItems)
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { editingCard = card }
-                            .padding(horizontal = 4.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("💳 ${card.name}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (card.monthlyBudgetCents > 0) "${stringResource(R.string.home_card_spent, Money.format(cardSpent))} · ${stringResource(R.string.home_budget_short, Money.format(card.monthlyBudgetCents))}" else stringResource(R.string.home_card_spent, Money.format(cardSpent)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = AppColors.Muted,
-                        )
-                    }
-                }
-                TextButton(onClick = { showNewCardDialog = true }, modifier = Modifier.align(Alignment.End)) {
-                    Text("+ ${stringResource(R.string.action_add_card)}", color = AppColors.Purple)
-                }
-            }
-        }
-
         // Forecast shortcut & summary
         val activePlanned = remember(plannedExpenses, monthKey) {
             plannedExpenses.filter { it.yearMonth == monthKey }
@@ -635,14 +500,15 @@ fun HomeScreen(
                     Text(stringResource(R.string.home_allocated_cards), style = MaterialTheme.typography.labelMedium, color = AppColors.Sage, fontWeight = FontWeight.Bold)
                     Text(Money.format(totalCardsBudgetCents), style = MaterialTheme.typography.labelMedium, color = AppColors.Sage, fontWeight = FontWeight.Bold)
                 }
-                cards.forEach { card ->
+                monthCards.forEach { card ->
+                    val cardBudget = cardBudgetMap[card.id] ?: 0L
                     val cardSpent = ForecastCalculator.cardSpentInMonthCents(card.id, monthItems)
-                    val cardLeft = card.monthlyBudgetCents - cardSpent
+                    val cardLeft = cardBudget - cardSpent
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("  • 💳 ${card.name}", style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
                         Text(
-                            if (card.monthlyBudgetCents > 0) {
-                                "${Money.format(card.monthlyBudgetCents)} (${stringResource(R.string.home_remaining_today)}: ${Money.format(cardLeft)})"
+                            if (cardBudget > 0) {
+                                "${Money.format(cardBudget)} (${stringResource(R.string.home_remaining_today)}: ${Money.format(cardLeft)})"
                             } else {
                                 stringResource(R.string.home_card_spent, Money.format(cardSpent))
                             },
@@ -750,15 +616,16 @@ fun HomeScreen(
                         }
                     }
                 }
-                if (cards.isNotEmpty()) {
+                if (monthCards.isNotEmpty()) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(AppColors.SurfaceHigh))
                     Text(stringResource(R.string.home_summary_by_card), style = MaterialTheme.typography.labelMedium, color = AppColors.Sage, fontWeight = FontWeight.Bold)
-                    cards.forEach { card ->
+                    monthCards.forEach { card ->
+                        val cardBudget = cardBudgetMap[card.id] ?: 0L
                         val cardSpent = ForecastCalculator.cardSpentInMonthCents(card.id, monthItems)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("💳 ${card.name}", style = MaterialTheme.typography.bodySmall)
                             Text(
-                                if (card.monthlyBudgetCents > 0) "${Money.format(cardSpent)} / ${Money.format(card.monthlyBudgetCents)}" else Money.format(cardSpent),
+                                if (cardBudget > 0) "${Money.format(cardSpent)} / ${Money.format(cardBudget)}" else Money.format(cardSpent),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -774,15 +641,16 @@ fun HomeScreen(
     }
 
     if (showNewCardDialog || editingCard != null) {
+        val prefillCard = editingCard?.let { it.copy(monthlyBudgetCents = cardBudgetMap[it.id] ?: 0L) }
         CardEditorDialog(
-            existing = editingCard,
+            existing = prefillCard,
             onSave = { card ->
-                viewModel.saveCard(card)
+                viewModel.saveCardWithMonthBudget(card, monthKey, card.monthlyBudgetCents)
                 showNewCardDialog = false
                 editingCard = null
             },
             onDelete = editingCard?.let { current ->
-                { viewModel.deleteCard(current); editingCard = null }
+                { viewModel.deleteCardBudget(current.id, monthKey); editingCard = null }
             },
             onDismiss = {
                 showNewCardDialog = false

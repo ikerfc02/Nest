@@ -32,6 +32,23 @@ data class CardAccount(
 )
 
 /**
+ * Per-month spending budget for a [CardAccount].
+ *
+ * @property cardId referenced [CardAccount.id].
+ * @property yearMonth ISO month (`YYYY-MM`).
+ * @property limitCents monthly budget in cents.
+ */
+@Entity(
+    tableName = "card_budgets",
+    primaryKeys = ["cardId", "yearMonth"],
+)
+data class CardBudget(
+    val cardId: Long,
+    val yearMonth: String,
+    val limitCents: Long,
+)
+
+/**
  * Built-in catalog of default categories. Used to seed the `categories` table
  * with localized names and default pastel colors, and to migrate v1/v2 backups.
  *

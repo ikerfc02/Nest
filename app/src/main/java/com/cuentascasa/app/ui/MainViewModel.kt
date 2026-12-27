@@ -143,6 +143,10 @@ class MainViewModel(
     val cards: StateFlow<List<CardAccount>> = repository.cards
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** All monthly budgets for bank cards. */
+    val cardBudgets: StateFlow<List<com.cuentascasa.app.data.CardBudget>> = repository.cardBudgets
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /** All pending planned expenses. */
     val plannedExpenses: StateFlow<List<PlannedExpense>> = repository.plannedExpenses
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -444,6 +448,30 @@ class MainViewModel(
         viewModelScope.launch {
             repository.saveCard(card)
             pushToCloud()
+        }
+    }
+
+    /** Saves a bank card and its monthly budget for [yearMonth]. */
+    fun saveCardWithMonthBudget(card: CardAccount, yearMonth: String, limitCents: Long) {
+        viewModelScope.launch {
+            repository.saveCardWithMonthBudget(card, yearMonth, limitCents)
+            pushToCloud()
+        }
+    }
+
+    /** Deletes only the card budget for [yearMonth], keeping the card and other months intact. */
+    fun deleteCardBudget(cardId: Long, yearMonth: String) {
+        viewModelScope.launch {
+            repository.deleteCardBudget(cardId, yearMonth)
+            pushToCloud()
+        }
+    }
+
+    /** Copies card budgets from the previous month into [targetMonth]. */
+    fun copyCardBudgetsFromPrevious(targetMonth: YearMonth) {
+        viewModelScope.launch {
+            val copied = repository.copyCardBudgetsFromPrevious(targetMonth)
+            if (copied > 0) pushToCloud()
         }
     }
 

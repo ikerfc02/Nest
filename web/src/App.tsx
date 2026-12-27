@@ -402,13 +402,19 @@ function HomeView({
   const rawNetWorth = totalNetWorthCents(data.cards, data.transactions, refDay);
   const cashBal = cashBalanceCents(data.transactions, refDay);
   const cardsBal = rawNetWorth - cashBal - allocatedEnvelopes;
-  const cardsBudgetTotal = data.cards.reduce((s, c) => s + c.monthlyBudgetCents, 0);
+  const allCardBudgets = data.cardBudgets ?? [];
+  const monthCardBudgets = allCardBudgets.filter((cb) => cb.yearMonth === monthKey);
+  const cardBudgetMap = new Map(monthCardBudgets.map((cb) => [cb.cardId, cb.limitCents]));
+  const hasPrevCardBudgets = allCardBudgets.some((cb) => cb.yearMonth === prevMonthKey);
+  const cardsBudgetTotal = monthCardBudgets.reduce((s, cb) => s + cb.limitCents, 0);
+  const cardsShown = cardsBudgetTotal > 0 ? cardsBudgetTotal - monthCardExpense : cardsBal;
+  const monthCards = data.cards.filter((c) => cardBudgetMap.has(c.id) || cardSpentInMonthCents(c.id, monthItems) > 0);
 
   const masterSpent = hasBudgets ? monthCashExpense : sum.expenseCents;
   const refCents = hasBudgets ? Math.max(1, totalBudget) : Math.max(1, balEnd + sum.expenseCents);
   const remCents = hasBudgets ? totalBudget - monthCashExpense : balEnd;
   const cashShown = hasBudgets ? remCents : cashBal;
-  const netWorth = cardsBal + cashShown;
+  const netWorth = cashShown + cardsShown;
   const spentRatio = Math.min(1, Math.max(0, masterSpent / refCents));
   const dayMarker = isCurrent && todayDom ? todayDom / totalDays : selYear < todayYm.year || (selYear === todayYm.year && selMonth < todayYm.month) ? 1 : 0;
   const daysLeft = isCurrent && todayDom ? Math.max(1, totalDays - todayDom + 1) : totalDays;
@@ -459,63 +465,77 @@ function HomeView({
 
       <div className="home-desktop-grid">
         <div className="stack">
-          <div className="envelope-master" style={{ background: hasBudgets ? 'var(--purple)' : 'var(--mustard)' }}>
-            <div className="k">{hasBudgets ? T.masterBudget : T.masterGeneral}</div>
-            <div className="big">{formatMoney(remCents)}</div>
-            <div className="sub">
-              {hasBudgets
-                ? T.masterBudgetSub(formatMoney(totalBudget), formatMoney(masterSpent))
-                : T.masterGeneralSub(formatMoney(masterSpent), Math.round(spentRatio * 100))}
+          <div className="card stack" style={{ gap: 10 }}>
+            <div className="row-between">
+              <strong style={{ fontSize: 15 }}>{T.netWorth}</strong>
+              <strong style={{ fontSize: 22, color: netWorth >= 0 ? 'var(--sage)' : 'var(--salmon)' }}>{formatMoney(netWorth)}</strong>
             </div>
-            <div className="track">
-              <div className="track-fill" style={{ width: `${spentRatio * 100}%` }} />
-              <div className="track-marker" style={{ left: `${Math.min(98, Math.max(2, dayMarker * 100))}%` }} />
-            </div>
-            <div className="row-between" style={{ fontSize: 11, fontWeight: 700, marginTop: 6 }}>
-              <span>{T.spentPct(Math.round(spentRatio * 100))}</span>
-              {isCurrent && todayDom && <span>{T.todayPct(todayDom, totalDays)}</span>}
-            </div>
-            {isCurrent && (
-              <div className="pace-pill">
-                <span>{aheadOfPace ? T.paceWarn : T.paceOk}</span>
-                <span>{T.perDay(formatMoney(dailyLeft))}</span>
+            <div className="grid2">
+              <div style={{ background: 'var(--surface-high)', borderRadius: 12, padding: 10 }}>
+                <div style={{ fontSize: 11, color: 'var(--muted)' }}>💵 {T.cash}</div>
+                <div style={{ fontWeight: 800, fontSize: 15 }}>{formatMoney(cashShown)}</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{T.budgetShort(formatMoney(totalBudget))}</div>
               </div>
-            )}
-          </div>
-
-          {(() => {
-            const bankShown = cardsBudgetTotal > 0 ? cardsBudgetTotal - monthCardExpense : cardsBal;
-            const bankOver = cardsBudgetTotal > 0 && monthCardExpense > cardsBudgetTotal;
-            const bankRef = cardsBudgetTotal > 0 ? Math.max(1, cardsBudgetTotal) : Math.max(1, cardsBal + monthCardExpense);
-            const bankRatio = Math.min(1, Math.max(0, monthCardExpense / bankRef));
-            const bankDailyLeft = cardsBudgetTotal > 0 ? Math.floor(Math.max(0, cardsBudgetTotal - monthCardExpense) / daysLeft) : Math.floor(Math.max(0, cardsBal) / daysLeft);
-            const bankAhead = isCurrent && bankRatio > dayMarker;
-            return (
-              <div className="envelope-master" style={{ background: bankOver ? 'var(--salmon)' : 'var(--sage)' }}>
-                <div className="k">{T.masterBank}</div>
-                <div className="big">{formatMoney(bankShown)}</div>
-                <div className="sub">
-                  {cardsBudgetTotal > 0
-                    ? T.masterBudgetSub(formatMoney(cardsBudgetTotal), formatMoney(monthCardExpense))
-                    : T.masterBankNoBudget(formatMoney(monthCardExpense))}
-                </div>
-                <div className="track">
-                  <div className="track-fill" style={{ width: `${bankRatio * 100}%` }} />
-                  <div className="track-marker" style={{ left: `${Math.min(98, Math.max(2, dayMarker * 100))}%` }} />
-                </div>
-                <div className="row-between" style={{ fontSize: 11, fontWeight: 700, marginTop: 6 }}>
-                  <span>{T.spentPct(Math.round(bankRatio * 100))}</span>
-                  {isCurrent && <span>{T.perDay(formatMoney(bankDailyLeft))}</span>}
-                </div>
-                {isCurrent && cardsBudgetTotal > 0 && (
-                  <div className="pace-pill">
-                    <span>{bankAhead ? T.paceWarn : T.paceOk}</span>
+              <div style={{ background: 'var(--surface-high)', borderRadius: 12, padding: 10 }}>
+                <div style={{ fontSize: 11, color: 'var(--muted)' }}>💳 {T.cards}</div>
+                <div style={{ fontWeight: 800, fontSize: 15 }}>{formatMoney(cardsShown)}</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{T.budgetShort(formatMoney(cardsBudgetTotal))}</div>
+              </div>
+            </div>
+            {(cardsBudgetTotal > 0 || monthCardExpense > 0) && (() => {
+              const cRatio = cardsBudgetTotal > 0 ? Math.min(1, monthCardExpense / cardsBudgetTotal) : 1;
+              const cColor = cardsBudgetTotal > 0 && monthCardExpense > cardsBudgetTotal ? 'var(--salmon)' : 'var(--purple)';
+              return (
+                <div className="stack" style={{ gap: 4 }}>
+                  <div className="row-between" style={{ fontSize: 11, color: 'var(--muted)' }}>
                     <span>{T.cardsSpentVsBudget(formatMoney(monthCardExpense), formatMoney(cardsBudgetTotal))}</span>
+                    {cardsBudgetTotal > 0 && <strong style={{ color: cColor }}>{Math.round(cRatio * 100)}%</strong>}
                   </div>
-                )}
-              </div>
-            );
-          })()}
+                  <div className="mini-bar" style={{ height: 7, background: 'var(--surface-high)' }}>
+                    <div style={{ width: `${cRatio * 100}%`, background: cColor }} />
+                  </div>
+                </div>
+              );
+            })()}
+            {monthCards.map((c) => {
+              const cBudget = cardBudgetMap.get(c.id) ?? 0;
+              const cSpent = cardSpentInMonthCents(c.id, monthItems);
+              return (
+                <div
+                  key={c.id}
+                  className="row-between"
+                  style={{ fontSize: 13, cursor: 'pointer', padding: '4px 2px' }}
+                  onClick={() => setEditCard(c)}
+                >
+                  <span style={{ fontWeight: 600 }}>💳 {c.name}</span>
+                  <span style={{ color: 'var(--muted)' }}>
+                    {T.homeCardSpent(formatMoney(cSpent))}{cBudget > 0 ? ` · ${T.budgetShort(formatMoney(cBudget))}` : ''}
+                  </span>
+                </div>
+              );
+            })}
+            {monthCardBudgets.length === 0 && hasPrevCardBudgets && (
+              <button
+                className="btn-outline"
+                style={{ color: 'var(--purple)' }}
+                onClick={() => {
+                  updateData((d) => {
+                    const existing = d.cardBudgets ?? [];
+                    const existingIds = new Set(existing.filter((cb) => cb.yearMonth === monthKey).map((cb) => cb.cardId));
+                    const copied = existing
+                      .filter((cb) => cb.yearMonth === prevMonthKey && !existingIds.has(cb.cardId))
+                      .map((cb) => ({ ...cb, yearMonth: monthKey }));
+                    return copied.length > 0 ? { ...d, cardBudgets: [...existing, ...copied] } : d;
+                  });
+                }}
+              >
+                {T.homeCopyPrevCards}
+              </button>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button className="chip" onClick={() => setEditCard('new')}>+ {T.addCard}</button>
+            </div>
+          </div>
 
           <div>
             <div className="day-strip">
@@ -689,64 +709,6 @@ function HomeView({
             </div>
           )}
 
-          <div className="card stack" style={{ gap: 10 }}>
-            <div className="row-between">
-              <strong style={{ fontSize: 15 }}>{T.netWorth}</strong>
-              <strong style={{ fontSize: 20, color: netWorth >= 0 ? 'var(--sage)' : 'var(--salmon)' }}>{formatMoney(netWorth)}</strong>
-            </div>
-            {allocatedEnvelopes > 0 && (
-              <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                {T.netWorthBreakdown(formatMoney(rawNetWorth - cashBal), formatMoney(allocatedEnvelopes), formatMoney(cardsBal))}
-              </div>
-            )}
-            <div className="grid2">
-              <div style={{ background: 'var(--surface-high)', borderRadius: 12, padding: 10 }}>
-                <div style={{ fontSize: 11, color: 'var(--muted)' }}>💵 {T.cash}</div>
-                <div style={{ fontWeight: 800, fontSize: 15 }}>{formatMoney(cashShown)}</div>
-                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{T.budgetShort(formatMoney(totalBudget))}</div>
-              </div>
-              <div style={{ background: 'var(--surface-high)', borderRadius: 12, padding: 10 }}>
-                <div style={{ fontSize: 11, color: 'var(--muted)' }}>💳 {T.cards}</div>
-                <div style={{ fontWeight: 800, fontSize: 15 }}>{formatMoney(cardsBal)}</div>
-                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{T.budgetShort(formatMoney(cardsBudgetTotal))}</div>
-              </div>
-            </div>
-            {(cardsBudgetTotal > 0 || monthCardExpense > 0) && (() => {
-              const cRatio = cardsBudgetTotal > 0 ? Math.min(1, monthCardExpense / cardsBudgetTotal) : 1;
-              const cColor = cardsBudgetTotal > 0 && monthCardExpense > cardsBudgetTotal ? 'var(--salmon)' : 'var(--purple)';
-              return (
-                <div className="stack" style={{ gap: 4 }}>
-                  <div className="row-between" style={{ fontSize: 11, color: 'var(--muted)' }}>
-                    <span>{T.cardsSpentVsBudget(formatMoney(monthCardExpense), formatMoney(cardsBudgetTotal))}</span>
-                    {cardsBudgetTotal > 0 && <strong style={{ color: cColor }}>{Math.round(cRatio * 100)}%</strong>}
-                  </div>
-                  <div className="mini-bar" style={{ height: 7, background: 'var(--surface-high)' }}>
-                    <div style={{ width: `${cRatio * 100}%`, background: cColor }} />
-                  </div>
-                </div>
-              );
-            })()}
-            {data.cards.map((c) => {
-              const cSpent = cardSpentInMonthCents(c.id, monthItems);
-              return (
-                <div
-                  key={c.id}
-                  className="row-between"
-                  style={{ fontSize: 13, cursor: 'pointer', padding: '4px 2px' }}
-                  onClick={() => setEditCard(c)}
-                >
-                  <span style={{ fontWeight: 600 }}>💳 {c.name}</span>
-                  <span style={{ color: 'var(--muted)' }}>
-                    {T.homeCardSpent(formatMoney(cSpent))}{c.monthlyBudgetCents > 0 ? ` · ${T.budgetShort(formatMoney(c.monthlyBudgetCents))}` : ''}
-                  </span>
-                </div>
-              );
-            })}
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button className="chip" onClick={() => setEditCard('new')}>+ {T.addCard}</button>
-            </div>
-          </div>
-
           {(() => {
             const activePlanned = data.plannedExpenses.filter((p) => !p.dismissed && p.yearMonth === monthKey);
             const plannedTotal = activePlanned.reduce((s, p) => s + p.estimatedCents, 0);
@@ -822,15 +784,16 @@ function HomeView({
                         <span>{T.homeAllocatedCards}</span>
                         <span>{formatMoney(cardsBudgetTotal)}</span>
                       </div>
-                      {data.cards.map((c) => {
+                      {monthCards.map((c) => {
+                        const cBudget = cardBudgetMap.get(c.id) ?? 0;
                         const cSpent = cardSpentInMonthCents(c.id, monthItems);
-                        const cLeft = c.monthlyBudgetCents - cSpent;
+                        const cLeft = cBudget - cSpent;
                         return (
                           <div key={c.id} className="row-between" style={{ fontSize: 13 }}>
                             <span style={{ color: 'var(--muted)' }}>• 💳 {c.name}</span>
                             <span>
-                              {c.monthlyBudgetCents > 0
-                                ? `${formatMoney(c.monthlyBudgetCents)} (${T.homeRemainingToday}: ${formatMoney(cLeft)})`
+                              {cBudget > 0
+                                ? `${formatMoney(cBudget)} (${T.homeRemainingToday}: ${formatMoney(cLeft)})`
                                 : T.homeCardSpent(formatMoney(cSpent))}
                             </span>
                           </div>
@@ -909,16 +872,17 @@ function HomeView({
                       );
                     })
                   )}
-                  {data.cards.length > 0 && (
+                  {monthCards.length > 0 && (
                     <>
                       <div style={{ height: 1, background: 'var(--surface-high)' }} />
                       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sage)' }}>{T.homeSummaryByCard}</div>
-                      {data.cards.map((c) => {
+                      {monthCards.map((c) => {
+                        const cBudget = cardBudgetMap.get(c.id) ?? 0;
                         const cSpent = cardSpentInMonthCents(c.id, monthItems);
                         return (
                           <div key={c.id} className="row-between" style={{ fontSize: 13 }}>
                             <span>💳 {c.name}</span>
-                            <strong>{formatMoney(cSpent)}{c.monthlyBudgetCents > 0 ? ` / ${formatMoney(c.monthlyBudgetCents)}` : ''}</strong>
+                            <strong>{formatMoney(cSpent)}{cBudget > 0 ? ` / ${formatMoney(cBudget)}` : ''}</strong>
                           </div>
                         );
                       })}
@@ -960,19 +924,33 @@ function HomeView({
 
       {editCard && (
         <CardModal
-          existing={editCard === 'new' ? null : editCard}
+          existing={editCard === 'new' ? null : { ...editCard, monthlyBudgetCents: cardBudgetMap.get(editCard.id) ?? 0 }}
           onSave={(card) => {
             updateData((d) => {
-              if (card.id === 0) {
-                const nextId = (d.cards.reduce((m, c) => Math.max(m, c.id), 0) || 0) + 1;
-                return { ...d, cards: [...d.cards, { ...card, id: nextId }] };
+              const existingCards = d.cards;
+              let cardId = card.id;
+              let nextCards = existingCards;
+              if (cardId === 0) {
+                cardId = (existingCards.reduce((m, c) => Math.max(m, c.id), 0) || 0) + 1;
+                nextCards = [...existingCards, { ...card, id: cardId, monthlyBudgetCents: 0 }];
+              } else {
+                nextCards = existingCards.map((c) => (c.id === cardId ? { ...card, monthlyBudgetCents: 0 } : c));
               }
-              return { ...d, cards: d.cards.map((c) => (c.id === card.id ? card : c)) };
+              const prevBudgets = d.cardBudgets ?? [];
+              const filtered = prevBudgets.filter((cb) => !(cb.cardId === cardId && cb.yearMonth === monthKey));
+              return {
+                ...d,
+                cards: nextCards,
+                cardBudgets: [...filtered, { cardId, yearMonth: monthKey, limitCents: card.monthlyBudgetCents }],
+              };
             });
             setEditCard(null);
           }}
           onDelete={(id) => {
-            updateData((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== id) }));
+            updateData((d) => ({
+              ...d,
+              cardBudgets: (d.cardBudgets ?? []).filter((cb) => !(cb.cardId === id && cb.yearMonth === monthKey)),
+            }));
             setEditCard(null);
           }}
           onClose={() => setEditCard(null)}
@@ -1610,6 +1588,7 @@ function ForecastView({
   const actualSpent = monthItems.filter((t) => t.type === 'EXPENSE').reduce((s, t) => s + t.amountCents, 0);
   const monthBudgets = data.budgets.filter((b) => b.yearMonth === monthKey);
   const totalBudget = monthBudgets.reduce((s, b) => s + b.limitCents, 0);
+  const monthCardBudgetTotal = (data.cardBudgets ?? []).filter((cb) => cb.yearMonth === monthKey).reduce((s, cb) => s + cb.limitCents, 0);
 
   const activePlanned = data.plannedExpenses.filter((p) => !p.dismissed);
   const prevYm = shiftYearMonth(selYear, selMonth, -1);
@@ -1617,7 +1596,7 @@ function ForecastView({
   const plannedForMonth = activePlanned.filter((p) => p.yearMonth === monthKey);
   const hasPrevPlanned = activePlanned.some((p) => p.yearMonth === prevMonthKey);
   const plannedTotal = plannedForMonth.reduce((s, p) => s + p.estimatedCents, 0);
-  const expectedTotal = totalBudget + plannedTotal;
+  const expectedTotal = totalBudget + monthCardBudgetTotal + plannedTotal;
   const maxRef = Math.max(1, expectedTotal, actualSpent);
   const forecast = forecast6Months(data.transactions, data.recurringRules, today);
 
@@ -2066,19 +2045,33 @@ function SettingsView({
 
       {editCard && (
         <CardModal
-          existing={editCard === 'new' ? null : editCard}
+          existing={editCard === 'new' ? null : { ...editCard, monthlyBudgetCents: cardBudgetMap.get(editCard.id) ?? 0 }}
           onSave={(card) => {
             updateData((d) => {
-              if (card.id === 0) {
-                const nextId = (d.cards.reduce((m, c) => Math.max(m, c.id), 0) || 0) + 1;
-                return { ...d, cards: [...d.cards, { ...card, id: nextId }] };
+              const existingCards = d.cards;
+              let cardId = card.id;
+              let nextCards = existingCards;
+              if (cardId === 0) {
+                cardId = (existingCards.reduce((m, c) => Math.max(m, c.id), 0) || 0) + 1;
+                nextCards = [...existingCards, { ...card, id: cardId, monthlyBudgetCents: 0 }];
+              } else {
+                nextCards = existingCards.map((c) => (c.id === cardId ? { ...card, monthlyBudgetCents: 0 } : c));
               }
-              return { ...d, cards: d.cards.map((c) => (c.id === card.id ? card : c)) };
+              const prevBudgets = d.cardBudgets ?? [];
+              const filtered = prevBudgets.filter((cb) => !(cb.cardId === cardId && cb.yearMonth === monthKey));
+              return {
+                ...d,
+                cards: nextCards,
+                cardBudgets: [...filtered, { cardId, yearMonth: monthKey, limitCents: card.monthlyBudgetCents }],
+              };
             });
             setEditCard(null);
           }}
           onDelete={(id) => {
-            updateData((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== id) }));
+            updateData((d) => ({
+              ...d,
+              cardBudgets: (d.cardBudgets ?? []).filter((cb) => !(cb.cardId === id && cb.yearMonth === monthKey)),
+            }));
             setEditCard(null);
           }}
           onClose={() => setEditCard(null)}

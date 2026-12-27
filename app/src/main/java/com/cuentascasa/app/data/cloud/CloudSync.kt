@@ -5,6 +5,7 @@ import com.cuentascasa.app.data.backup.BackupCodec
 import com.cuentascasa.app.data.backup.BackupData
 import com.cuentascasa.app.data.backup.BudgetBackup
 import com.cuentascasa.app.data.backup.CardBackup
+import com.cuentascasa.app.data.backup.CardBudgetBackup
 import com.cuentascasa.app.data.backup.CategoryBackup
 import com.cuentascasa.app.data.backup.PlannedExpenseBackup
 import com.cuentascasa.app.data.backup.RecurringBackup
@@ -274,6 +275,13 @@ class CloudSync(context: Context) {
                 "colorHex" to c.colorHex,
             )
         },
+        "cardBudgets" to data.cardBudgets.map { cb ->
+            mapOf(
+                "cardId" to cb.cardId,
+                "yearMonth" to cb.yearMonth,
+                "limitCents" to cb.limitCents,
+            )
+        },
         "plannedExpenses" to data.plannedExpenses.map { p ->
             mapOf(
                 "id" to p.id,
@@ -361,6 +369,13 @@ class CloudSync(context: Context) {
                 colorHex = (m["colorHex"] as? Number)?.toLong() ?: 0xFF8CC5E8L,
             )
         }
+        val cardBudgets = (map["cardBudgets"] as? List<Map<String, Any?>>).orEmpty().map { m ->
+            CardBudgetBackup(
+                cardId = (m["cardId"] as Number).toLong(),
+                yearMonth = m["yearMonth"] as String,
+                limitCents = (m["limitCents"] as Number).toLong(),
+            )
+        }
         val planned = (map["plannedExpenses"] as? List<Map<String, Any?>>).orEmpty().map { m ->
             PlannedExpenseBackup(
                 id = (m["id"] as Number).toLong(),
@@ -382,6 +397,7 @@ class CloudSync(context: Context) {
             budgets = budgets,
             savingsGoals = goals,
             cards = cards,
+            cardBudgets = cardBudgets,
             plannedExpenses = planned,
         )
     }

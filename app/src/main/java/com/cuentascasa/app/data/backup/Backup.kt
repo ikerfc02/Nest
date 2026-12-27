@@ -1,6 +1,7 @@
 package com.cuentascasa.app.data.backup
 
 import com.cuentascasa.app.data.CardAccount
+import com.cuentascasa.app.data.CardBudget
 import com.cuentascasa.app.data.Category
 import com.cuentascasa.app.data.CategoryBudget
 import com.cuentascasa.app.data.CategoryEntity
@@ -39,6 +40,7 @@ data class BackupData(
     val budgets: List<BudgetBackup> = emptyList(),
     val savingsGoals: List<SavingsGoalBackup> = emptyList(),
     val cards: List<CardBackup> = emptyList(),
+    val cardBudgets: List<CardBudgetBackup> = emptyList(),
     val plannedExpenses: List<PlannedExpenseBackup> = emptyList(),
 )
 
@@ -119,6 +121,14 @@ data class CardBackup(
     val colorHex: Long = 0xFF8CC5E8L,
 )
 
+/** Serializable mirror of [CardBudget]. */
+@Serializable
+data class CardBudgetBackup(
+    val cardId: Long,
+    val yearMonth: String,
+    val limitCents: Long,
+)
+
 /** Serializable mirror of [PlannedExpense]. */
 @Serializable
 data class PlannedExpenseBackup(
@@ -150,6 +160,7 @@ object BackupCodec {
         categories: List<CategoryEntity> = emptyList(),
         savingsGoals: List<SavingsGoal> = emptyList(),
         cards: List<CardAccount> = emptyList(),
+        cardBudgets: List<CardBudget> = emptyList(),
         plannedExpenses: List<PlannedExpense> = emptyList(),
     ): BackupData =
         BackupData(
@@ -201,6 +212,9 @@ object BackupCodec {
             },
             cards = cards.map {
                 CardBackup(it.id, it.name, it.initialBalanceCents, it.monthlyBudgetCents, it.colorHex)
+            },
+            cardBudgets = cardBudgets.map {
+                CardBudgetBackup(it.cardId, it.yearMonth, it.limitCents)
             },
             plannedExpenses = plannedExpenses.map {
                 PlannedExpenseBackup(it.id, it.title, it.estimatedCents, it.categoryId, it.targetDate, it.paymentMethod.name, it.cardId, it.yearMonth)
@@ -311,6 +325,17 @@ object BackupCodec {
     /** Converts validated card accounts back to entities. */
     fun toCards(data: BackupData): List<CardAccount> = data.cards.map {
         CardAccount(it.id, it.name, it.initialBalanceCents, it.monthlyBudgetCents, it.colorHex)
+    }
+
+    /** Converts validated monthly card budgets back to entities, seeding legacy budgets if absent. */
+    fun toCardBudgets(data: BackupData): List<CardBudget> {
+        if (data.cardBudgets.isNotEmpty()) {
+            return data.cardBudgets.map { CardBudget(it.cardId, it.yearMonth, it.limitCents) }
+        }
+        val defaultYm = java.time.YearMonth.now().toString()
+        return data.cards.filter { it.monthlyBudgetCents > 0 }.map {
+            CardBudget(it.id, defaultYm, it.monthlyBudgetCents)
+        }
     }
 
     /** Converts validated planned expenses back to entities. */

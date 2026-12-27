@@ -271,6 +271,7 @@ export const T = isSpanish
       homeAllocatedCards: 'Destinado en cuenta (tarjetas)',
       homeRemainingToday: 'Quedan hoy',
       homeRealBankLeft: 'Disponible real en cuenta',
+      homeCopyPrevCards: 'Copiar tarjetas del mes anterior',
     }
   : {
       navHome: 'Month',
@@ -480,4 +481,5 @@ export const T = isSpanish
       homeAllocatedCards: 'Allocated to accounts (cards)',
       homeRemainingToday: 'Remaining today',
       homeRealBankLeft: 'Real bank available',
+      homeCopyPrevCards: 'Copy cards from previous month',
     };
