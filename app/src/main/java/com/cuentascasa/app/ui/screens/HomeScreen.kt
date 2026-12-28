@@ -139,7 +139,7 @@ fun HomeScreen(
     var showNewSavingsDialog by remember { mutableStateOf(false) }
     var adjustingGoalPair by remember { mutableStateOf<Pair<SavingsGoal, Boolean>?>(null) }
     var editingCard by remember { mutableStateOf<CardAccount?>(null) }
-    var showNewCardDialog by remember { mutableStateOf(false) }
+    var showCardBudgetPicker by remember { mutableStateOf(false) }
     var showGlobalCardBudgetDialog by remember { mutableStateOf(false) }
 
     val monthKey = selectedMonth.toString()
@@ -401,8 +401,8 @@ fun HomeScreen(
                     TextButton(onClick = { showGlobalCardBudgetDialog = true }) {
                         Text("✎ ${stringResource(R.string.home_set_global_card_budget)}", color = AppColors.Sage)
                     }
-                    TextButton(onClick = { showNewCardDialog = true }) {
-                        Text("+ ${stringResource(R.string.action_add_card)}", color = AppColors.Purple)
+                    TextButton(onClick = { showCardBudgetPicker = true }) {
+                        Text("+ ${stringResource(R.string.home_assign_card_budget)}", color = AppColors.Purple)
                     }
                 }
             }
@@ -756,25 +756,101 @@ fun HomeScreen(
     AddFab(onAddTransaction, Modifier.align(Alignment.BottomEnd).padding(20.dp))
     }
 
-    if (showNewCardDialog || editingCard != null) {
-        val prefillCard = editingCard?.let { it.copy(monthlyBudgetCents = cardBudgetMap[it.id] ?: 0L) }
-        val otherCardsAssigned = monthCardBudgets.filter { it.cardId != editingCard?.id }.sumOf { it.limitCents }
+    if (showCardBudgetPicker) {
+        val unassigned = cards.filter { !cardBudgetMap.containsKey(it.id) }
+        val options = unassigned.ifEmpty { cards }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCardBudgetPicker = false },
+            title = { Text(stringResource(R.string.home_pick_card_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (cards.isEmpty()) {
+                        Text(stringResource(R.string.home_no_cards_create_in_settings), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
+                    } else {
+                        options.forEach { card ->
+                            OutlinedButton(
+                                onClick = {
+                                    showCardBudgetPicker = false
+                                    editingCard = card
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("💳 ${card.name}")
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (cards.isEmpty()) {
+                    TextButton(onClick = { showCardBudgetPicker = false; onOpenSettings() }) {
+                        Text(stringResource(R.string.home_go_to_settings), color = AppColors.Purple)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCardBudgetPicker = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+
+    editingCard?.let { currentCard ->
+        val existingCents = cardBudgetMap[currentCard.id] ?: 0L
+        val otherCardsAssigned = monthCardBudgets.filter { it.cardId != currentCard.id }.sumOf { it.limitCents }
         val maxForCard = if (globalCardBudgetCents > 0L) (globalCardBudgetCents - otherCardsAssigned).coerceAtLeast(0L) else null
-        CardEditorDialog(
-            existing = prefillCard,
-            showBudgetField = true,
-            maxBudgetCents = maxForCard,
-            onSave = { card ->
-                viewModel.saveCardWithMonthBudget(card, monthKey, card.monthlyBudgetCents)
-                showNewCardDialog = false
-                editingCard = null
+        var budgetText by remember(currentCard.id, monthKey, existingCents) {
+            mutableStateOf(if (existingCents > 0L) Money.toInputText(existingCents) else "")
+        }
+        var budgetError by remember { mutableStateOf(false) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editingCard = null },
+            title = { Text("💳 ${currentCard.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = budgetText,
+                        onValueChange = { budgetText = Money.filterNumericInput(it); budgetError = false },
+                        label = { Text(stringResource(R.string.card_monthly_budget)) },
+                        suffix = { Text("€") },
+                        isError = budgetError,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (maxForCard != null) {
+                        Text(
+                            text = if (budgetError) {
+                                stringResource(R.string.card_exceeds_global, Money.format(maxForCard))
+                            } else {
+                                stringResource(R.string.card_global_available, Money.format(maxForCard))
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (budgetError) AppColors.Salmon else AppColors.Muted,
+                        )
+                    }
+                }
             },
-            onDelete = editingCard?.let { current ->
-                { viewModel.deleteCardBudget(current.id, monthKey); editingCard = null }
+            confirmButton = {
+                TextButton(onClick = {
+                    val cents = Money.parseToCents(budgetText) ?: 0L
+                    if (maxForCard != null && cents > maxForCard) {
+                        budgetError = true
+                    } else {
+                        viewModel.saveCardWithMonthBudget(currentCard, monthKey, cents)
+                        editingCard = null
+                    }
+                }) { Text(stringResource(R.string.action_save)) }
             },
-            onDismiss = {
-                showNewCardDialog = false
-                editingCard = null
+            dismissButton = {
+                Row {
+                    if (cardBudgetMap.containsKey(currentCard.id)) {
+                        TextButton(onClick = {
+                            viewModel.deleteCardBudget(currentCard.id, monthKey)
+                            editingCard = null
+                        }) { Text(stringResource(R.string.action_delete), color = AppColors.Salmon) }
+                    }
+                    TextButton(onClick = { editingCard = null }) { Text(stringResource(R.string.action_cancel)) }
+                }
             },
         )
     }

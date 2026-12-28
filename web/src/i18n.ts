@@ -282,6 +282,10 @@ export const T = isSpanish
       cardGlobalAvailable: (v: string) => `Disponible del presupuesto global: ${v}`,
       cardExceedsGlobal: (v: string) => `Supera el presupuesto global disponible (${v})`,
       homeSetGlobalCardBudget: 'Presupuesto tarjetas',
+      homeAssignCardBudget: 'Asignar tarjeta',
+      homePickCardTitle: 'Selecciona una tarjeta',
+      homeNoCardsCreateInSettings: 'No tienes tarjetas creadas. Créala primero desde Ajustes.',
+      homeGoToSettings: 'Ir a Ajustes',
     }
   : {
       navHome: 'Month',
@@ -502,4 +506,8 @@ export const T = isSpanish
       cardGlobalAvailable: (v: string) => `Available from global budget: ${v}`,
       cardExceedsGlobal: (v: string) => `Exceeds available global budget (${v})`,
       homeSetGlobalCardBudget: 'Cards budget',
+      homeAssignCardBudget: 'Assign card',
+      homePickCardTitle: 'Select a card',
+      homeNoCardsCreateInSettings: 'You have no cards created yet. Create one first in Settings.',
+      homeGoToSettings: 'Go to Settings',
     };

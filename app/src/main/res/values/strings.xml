@@ -330,4 +330,8 @@
     <string name="card_global_available">Available from global budget: %1$s</string>
     <string name="card_exceeds_global">Exceeds available global budget (%1$s)</string>
     <string name="home_set_global_card_budget">Cards budget</string>
+    <string name="home_assign_card_budget">Assign card</string>
+    <string name="home_pick_card_title">Select a card</string>
+    <string name="home_no_cards_create_in_settings">You have no cards created yet. Create one first in Settings.</string>
+    <string name="home_go_to_settings">Go to Settings</string>
 </resources>
