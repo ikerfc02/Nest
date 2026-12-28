@@ -2214,24 +2214,6 @@ function SettingsView({
           }}
           onClose={() => setEditCard(null)}
         />
-        );
-      })()}
-
-      {globalCardModalOpen && (
-        <GlobalCardBudgetModal
-          currentCents={globalCardBudgetCents}
-          onSave={(cents) => {
-            updateData((d) => {
-              const prev = (d.monthlyCardTotalBudgets ?? []).filter((m) => m.yearMonth !== monthKey);
-              return {
-                ...d,
-                monthlyCardTotalBudgets: cents > 0 ? [...prev, { yearMonth: monthKey, limitCents: cents }] : prev,
-              };
-            });
-            setGlobalCardModalOpen(false);
-          }}
-          onClose={() => setGlobalCardModalOpen(false)}
-        />
       )}
 
       {templateOpen && (
