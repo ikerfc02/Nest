@@ -171,6 +171,11 @@ class MainViewModel(
     val cardBudgets: StateFlow<List<com.cuentascasa.app.data.CardBudget>> = repository.cardBudgets
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** All global monthly card budgets. */
+    val monthlyCardTotalBudgets: StateFlow<List<com.cuentascasa.app.data.MonthlyCardTotalBudget>> =
+        repository.monthlyCardTotalBudgets
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /** All pending planned expenses. */
     val plannedExpenses: StateFlow<List<PlannedExpense>> = repository.plannedExpenses
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -479,6 +484,14 @@ class MainViewModel(
     fun saveCardWithMonthBudget(card: CardAccount, yearMonth: String, limitCents: Long) {
         viewModelScope.launch {
             repository.saveCardWithMonthBudget(card, yearMonth, limitCents)
+            pushToCloud()
+        }
+    }
+
+    /** Saves or clears the global monthly card budget for [yearMonth]. */
+    fun saveMonthlyCardTotalBudget(yearMonth: String, limitCents: Long) {
+        viewModelScope.launch {
+            repository.saveMonthlyCardTotalBudget(yearMonth, limitCents)
             pushToCloud()
         }
     }

@@ -397,11 +397,6 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit = {}) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("💳 ${card.name}", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (card.monthlyBudgetCents > 0) Money.format(card.monthlyBudgetCents) else Money.format(card.initialBalanceCents),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AppColors.Muted,
-                        )
                     }
                 }
             }
@@ -590,6 +585,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit = {}) {
     if (showNewCard || editingCard != null) {
         CardEditorDialog(
             existing = editingCard,
+            showBudgetField = false,
             onSave = { card ->
                 viewModel.saveCard(card)
                 showNewCard = false

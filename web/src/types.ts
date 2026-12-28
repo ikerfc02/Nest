@@ -71,6 +71,11 @@ export interface CardBudgetItem {
   limitCents: number;
 }
 
+export interface MonthlyCardTotalBudgetItem {
+  yearMonth: string;
+  limitCents: number;
+}
+
 /** Future planned expense with estimated amount and optional date. */
 export interface PlannedExpenseItem {
   id: number;
@@ -105,6 +110,7 @@ export interface NestData {
   savingsGoals: SavingsGoalItem[];
   cards: CardAccountItem[];
   cardBudgets?: CardBudgetItem[];
+  monthlyCardTotalBudgets?: MonthlyCardTotalBudgetItem[];
   plannedExpenses: PlannedExpenseItem[];
 }
 

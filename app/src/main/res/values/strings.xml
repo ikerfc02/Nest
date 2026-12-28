@@ -325,4 +325,9 @@
     <string name="home_card_pending">Pending fixed</string>
     <string name="action_done">Done</string>
     <string name="home_forecast_total_estimated">Total estimated expenses</string>
+    <string name="card_global_budget_title">Global cards budget</string>
+    <string name="card_global_budget_hint">Total budget for all cards this month. Individual card budgets are adjusted within this limit.</string>
+    <string name="card_global_available">Available from global budget: %1$s</string>
+    <string name="card_exceeds_global">Exceeds available global budget (%1$s)</string>
+    <string name="home_set_global_card_budget">Cards budget</string>
 </resources>

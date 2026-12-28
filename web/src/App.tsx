@@ -402,6 +402,7 @@ function HomeView({
   const [pickCatOpen, setPickCatOpen] = useState(false);
   const [editBudgetCatId, setEditBudgetCatId] = useState<number | null>(null);
   const [editCard, setEditCard] = useState<CardAccountItem | 'new' | null>(null);
+  const [globalCardModalOpen, setGlobalCardModalOpen] = useState(false);
 
   const today = todayEpochDay();
   const todayYm = epochDayYearMonth(today);
@@ -454,7 +455,8 @@ function HomeView({
   const monthCardBudgets = allCardBudgets.filter((cb) => cb.yearMonth === monthKey);
   const cardBudgetMap = new Map(monthCardBudgets.map((cb) => [cb.cardId, cb.limitCents]));
   const hasPrevCardBudgets = allCardBudgets.some((cb) => cb.yearMonth === prevMonthKey);
-  const cardsBudgetTotal = monthCardBudgets.reduce((s, cb) => s + cb.limitCents, 0);
+  const globalCardBudgetCents = (data.monthlyCardTotalBudgets ?? []).find((m) => m.yearMonth === monthKey)?.limitCents ?? 0;
+  const cardsBudgetTotal = globalCardBudgetCents > 0 ? globalCardBudgetCents : monthCardBudgets.reduce((s, cb) => s + cb.limitCents, 0);
   const monthCashIncome = monthItems.filter((t) => t.type === 'INCOME' && t.paymentMethod === 'CASH').reduce((s, t) => s + t.amountCents, 0);
   const monthCardIncome = monthItems.filter((t) => t.type === 'INCOME' && (t.paymentMethod ?? 'CARD') === 'CARD').reduce((s, t) => s + t.amountCents, 0);
   const cardsShown = cardsBudgetTotal > 0 ? cardsBudgetTotal - monthCardExpense : monthCardIncome - monthCardExpense - allocatedEnvelopes;
@@ -577,8 +579,11 @@ function HomeView({
                 <div style={{ fontWeight: 800, fontSize: 15 }}>{formatMoney(cashShown)}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>{T.budgetShort(formatMoney(totalBudget))}</div>
               </div>
-              <div style={{ background: 'var(--surface-high)', borderRadius: 12, padding: 10 }}>
-                <div style={{ fontSize: 11, color: 'var(--muted)' }}>💳 {T.cards}</div>
+              <div
+                style={{ background: 'var(--surface-high)', borderRadius: 12, padding: 10, cursor: 'pointer' }}
+                onClick={() => setGlobalCardModalOpen(true)}
+              >
+                <div style={{ fontSize: 11, color: 'var(--muted)' }}>💳 {T.cards} ✎</div>
                 <div style={{ fontWeight: 800, fontSize: 15 }}>{formatMoney(cardsShown)}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>{T.budgetShort(formatMoney(cardsBudgetTotal))}</div>
               </div>
@@ -633,7 +638,8 @@ function HomeView({
                 {T.homeCopyPrevCards}
               </button>
             )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <div className="row-between">
+              <button className="chip" style={{ color: 'var(--sage)' }} onClick={() => setGlobalCardModalOpen(true)}>✎ {T.homeSetGlobalCardBudget}</button>
               <button className="chip" onClick={() => setEditCard('new')}>+ {T.addCard}</button>
             </div>
           </div>
@@ -1039,9 +1045,15 @@ function HomeView({
         />
       )}
 
-      {editCard && (
+      {editCard && (() => {
+        const editingId = editCard === 'new' ? null : editCard.id;
+        const otherAssigned = monthCardBudgets.filter((cb) => cb.cardId !== editingId).reduce((s, cb) => s + cb.limitCents, 0);
+        const maxForCard = globalCardBudgetCents > 0 ? Math.max(0, globalCardBudgetCents - otherAssigned) : null;
+        return (
         <CardModal
           existing={editCard === 'new' ? null : { ...editCard, monthlyBudgetCents: cardBudgetMap.get(editCard.id) ?? 0 }}
+          showBudgetField={true}
+          maxBudgetCents={maxForCard}
           onSave={(card) => {
             updateData((d) => {
               const existingCards = d.cards;
@@ -1071,6 +1083,24 @@ function HomeView({
             setEditCard(null);
           }}
           onClose={() => setEditCard(null)}
+        />
+        );
+      })()}
+
+      {globalCardModalOpen && (
+        <GlobalCardBudgetModal
+          currentCents={globalCardBudgetCents}
+          onSave={(cents) => {
+            updateData((d) => {
+              const prev = (d.monthlyCardTotalBudgets ?? []).filter((m) => m.yearMonth !== monthKey);
+              return {
+                ...d,
+                monthlyCardTotalBudgets: cents > 0 ? [...prev, { yearMonth: monthKey, limitCents: cents }] : prev,
+              };
+            });
+            setGlobalCardModalOpen(false);
+          }}
+          onClose={() => setGlobalCardModalOpen(false)}
         />
       )}
 
@@ -1705,7 +1735,10 @@ function ForecastView({
   const actualSpent = monthItems.filter((t) => t.type === 'EXPENSE').reduce((s, t) => s + t.amountCents, 0);
   const monthBudgets = data.budgets.filter((b) => b.yearMonth === monthKey);
   const totalBudget = monthBudgets.reduce((s, b) => s + b.limitCents, 0);
-  const monthCardBudgetTotal = (data.cardBudgets ?? []).filter((cb) => cb.yearMonth === monthKey).reduce((s, cb) => s + cb.limitCents, 0);
+  const globalCardForMonth = (data.monthlyCardTotalBudgets ?? []).find((m) => m.yearMonth === monthKey)?.limitCents ?? 0;
+  const monthCardBudgetTotal = globalCardForMonth > 0
+    ? globalCardForMonth
+    : (data.cardBudgets ?? []).filter((cb) => cb.yearMonth === monthKey).reduce((s, cb) => s + cb.limitCents, 0);
 
   const activePlanned = data.plannedExpenses.filter((p) => !p.dismissed);
   const prevYm = shiftYearMonth(selYear, selMonth, -1);
@@ -2083,9 +2116,6 @@ function SettingsView({
           {data.cards.map((c) => (
             <div key={c.id} className="card row-between" style={{ cursor: 'pointer' }} onClick={() => setEditCard(c)}>
               <strong style={{ fontSize: 14 }}>💳 {c.name}</strong>
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-                {c.monthlyBudgetCents > 0 ? formatMoney(c.monthlyBudgetCents) : formatMoney(c.initialBalanceCents)}
-              </span>
             </div>
           ))}
         </div>
@@ -2163,6 +2193,7 @@ function SettingsView({
       {editCard && (
         <CardModal
           existing={editCard === 'new' ? null : editCard}
+          showBudgetField={false}
           onSave={(card) => {
             updateData((d) => {
               if (card.id === 0) {
@@ -2182,6 +2213,24 @@ function SettingsView({
             setEditCard(null);
           }}
           onClose={() => setEditCard(null)}
+        />
+        );
+      })()}
+
+      {globalCardModalOpen && (
+        <GlobalCardBudgetModal
+          currentCents={globalCardBudgetCents}
+          onSave={(cents) => {
+            updateData((d) => {
+              const prev = (d.monthlyCardTotalBudgets ?? []).filter((m) => m.yearMonth !== monthKey);
+              return {
+                ...d,
+                monthlyCardTotalBudgets: cents > 0 ? [...prev, { yearMonth: monthKey, limitCents: cents }] : prev,
+              };
+            });
+            setGlobalCardModalOpen(false);
+          }}
+          onClose={() => setGlobalCardModalOpen(false)}
         />
       )}
 
@@ -2730,19 +2779,62 @@ function BudgetModal({
   );
 }
 
+function GlobalCardBudgetModal({
+  currentCents,
+  onSave,
+  onClose,
+}: {
+  currentCents: number;
+  onSave: (cents: number) => void;
+  onClose: () => void;
+}) {
+  const [amount, setAmount] = useState(currentCents > 0 ? toInputText(currentCents) : '');
+  return (
+    <Modal title={T.cardGlobalBudgetTitle} onClose={onClose}>
+      <div style={{ fontSize: 12, color: 'var(--muted)' }}>{T.cardGlobalBudgetHint}</div>
+      <input
+        className="input"
+        inputMode="decimal"
+        placeholder={T.cardMonthlyBudget}
+        value={amount}
+        onChange={(e) => setAmount(filterNumericInput(e.target.value))}
+      />
+      <button
+        className="btn-primary"
+        onClick={() => {
+          const clean = amount.trim().replace(',', '.');
+          const n = clean ? Number(clean) : 0;
+          onSave(Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0);
+        }}
+      >
+        {T.save}
+      </button>
+      {currentCents > 0 && (
+        <button className="btn-outline" style={{ color: 'var(--salmon)' }} onClick={() => onSave(0)}>{T.delete}</button>
+      )}
+      <button className="btn-outline" onClick={onClose}>{T.cancel}</button>
+    </Modal>
+  );
+}
+
 function CardModal({
   existing,
+  showBudgetField = true,
+  maxBudgetCents = null,
   onSave,
   onDelete,
   onClose,
 }: {
   existing: CardAccountItem | null;
+  showBudgetField?: boolean;
+  maxBudgetCents?: number | null;
   onSave: (card: CardAccountItem) => void;
   onDelete: (id: number) => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(existing?.name ?? '');
   const [monthlyBudget, setMonthlyBudget] = useState(existing && existing.monthlyBudgetCents > 0 ? toInputText(existing.monthlyBudgetCents) : '');
+  const [budgetError, setBudgetError] = useState(false);
 
   const parseOptionalCents = (txt: string) => {
     const clean = txt.trim().replace(',', '.');
@@ -2754,16 +2846,36 @@ function CardModal({
   return (
     <Modal title={existing ? T.editCard : T.newCard} onClose={onClose}>
       <input className="input" placeholder={T.nameLabel} value={name} onChange={(e) => setName(e.target.value)} />
-      <input className="input" inputMode="decimal" placeholder={T.cardMonthlyBudget} value={monthlyBudget} onChange={(e) => setMonthlyBudget(filterNumericInput(e.target.value))} />
+      {showBudgetField && (
+        <>
+          <input
+            className="input"
+            inputMode="decimal"
+            placeholder={T.cardMonthlyBudget}
+            value={monthlyBudget}
+            onChange={(e) => { setMonthlyBudget(filterNumericInput(e.target.value)); setBudgetError(false); }}
+          />
+          {maxBudgetCents != null && (
+            <div style={{ fontSize: 11, color: budgetError ? 'var(--salmon)' : 'var(--muted)' }}>
+              {budgetError ? T.cardExceedsGlobal(formatMoney(maxBudgetCents)) : T.cardGlobalAvailable(formatMoney(maxBudgetCents))}
+            </div>
+          )}
+        </>
+      )}
       <button
         className="btn-primary"
         onClick={() => {
           if (!name.trim()) return;
+          const budgetCents = showBudgetField ? Math.max(0, parseOptionalCents(monthlyBudget)) : (existing?.monthlyBudgetCents ?? 0);
+          if (showBudgetField && maxBudgetCents != null && budgetCents > maxBudgetCents) {
+            setBudgetError(true);
+            return;
+          }
           onSave({
             id: existing?.id ?? 0,
             name: name.trim(),
             initialBalanceCents: 0,
-            monthlyBudgetCents: Math.max(0, parseOptionalCents(monthlyBudget)),
+            monthlyBudgetCents: budgetCents,
             colorHex: existing?.colorHex ?? CATEGORY_PALETTE[0],
           });
         }}

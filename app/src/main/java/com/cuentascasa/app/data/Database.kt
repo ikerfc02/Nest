@@ -226,6 +226,34 @@ interface CardBudgetDao {
     suspend fun deleteAll()
 }
 
+/** Data access for [MonthlyCardTotalBudget] global monthly card budgets. */
+@Dao
+interface MonthlyCardTotalBudgetDao {
+    /** Emits all global monthly card budgets. */
+    @Query("SELECT * FROM monthly_card_total_budgets ORDER BY yearMonth DESC")
+    fun observeAll(): Flow<List<MonthlyCardTotalBudget>>
+
+    /** One-shot read of all global monthly card budgets. */
+    @Query("SELECT * FROM monthly_card_total_budgets")
+    suspend fun getAll(): List<MonthlyCardTotalBudget>
+
+    /** Inserts or replaces a global monthly card budget. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: MonthlyCardTotalBudget)
+
+    /** Inserts many global monthly card budgets (used by import). */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<MonthlyCardTotalBudget>)
+
+    /** Deletes the global monthly card budget for [yearMonth]. */
+    @Query("DELETE FROM monthly_card_total_budgets WHERE yearMonth = :yearMonth")
+    suspend fun deleteByMonth(yearMonth: String)
+
+    /** Removes all global monthly card budgets. */
+    @Query("DELETE FROM monthly_card_total_budgets")
+    suspend fun deleteAll()
+}
+
 /** Data access for [PlannedExpense] expected future expenses. */
 @Dao
 interface PlannedExpenseDao {
@@ -292,9 +320,10 @@ interface SavingsDao {
         SavingsGoal::class,
         CardAccount::class,
         CardBudget::class,
+        MonthlyCardTotalBudget::class,
         PlannedExpense::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -321,6 +350,9 @@ abstract class AppDatabase : RoomDatabase() {
 
     /** DAO for monthly card budgets. */
     abstract fun cardBudgetDao(): CardBudgetDao
+
+    /** DAO for global monthly card budgets. */
+    abstract fun monthlyCardTotalBudgetDao(): MonthlyCardTotalBudgetDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -459,6 +491,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS monthly_card_total_budgets (yearMonth TEXT NOT NULL PRIMARY KEY, limitCents INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "INSERT OR IGNORE INTO monthly_card_total_budgets (yearMonth, limitCents) SELECT yearMonth, SUM(limitCents) FROM card_budgets GROUP BY yearMonth HAVING SUM(limitCents) > 0",
+                )
+            }
+        }
+
         private fun seedBuiltInCategories(db: SupportSQLiteDatabase) {
             Category.entries.forEach { cat ->
                 db.execSQL(
@@ -470,7 +513,7 @@ abstract class AppDatabase : RoomDatabase() {
         /** Builds the on-device database file `cuentas_casa.db`. */
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "cuentas_casa.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .addCallback(
                     object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {

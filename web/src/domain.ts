@@ -366,6 +366,7 @@ export function createEmptyData(): NestData {
     savingsGoals: [],
     cards: [],
     cardBudgets: [],
+    monthlyCardTotalBudgets: [],
     plannedExpenses: [],
   };
 }
@@ -454,6 +455,22 @@ export function normalizeNestData(rawObj: unknown): NestData {
       : cards
           .filter((c) => c.monthlyBudgetCents > 0)
           .map((c) => ({ cardId: c.id, yearMonth: defaultPlannedYm, limitCents: c.monthlyBudgetCents }));
+  const rawMonthlyCardTotals = Array.isArray(parsed.monthlyCardTotalBudgets) ? parsed.monthlyCardTotalBudgets : [];
+  const monthlyCardTotalBudgets: NestData['monthlyCardTotalBudgets'] =
+    rawMonthlyCardTotals.length > 0
+      ? rawMonthlyCardTotals.map((m: Record<string, unknown>) => ({
+          yearMonth: String(m.yearMonth ?? defaultPlannedYm),
+          limitCents: Number(m.limitCents ?? 0),
+        }))
+      : (() => {
+          const byYm = new Map<string, number>();
+          for (const cb of cardBudgets) {
+            byYm.set(cb.yearMonth, (byYm.get(cb.yearMonth) ?? 0) + cb.limitCents);
+          }
+          return Array.from(byYm.entries())
+            .filter(([, sum]) => sum > 0)
+            .map(([yearMonth, limitCents]) => ({ yearMonth, limitCents }));
+        })();
   const rawPlanned = Array.isArray(parsed.plannedExpenses) ? parsed.plannedExpenses : [];
   const plannedExpenses: PlannedExpenseItem[] = rawPlanned.map((p: Record<string, unknown>) => {
     const pDate = p.plannedDate != null ? Number(p.plannedDate) : null;
@@ -483,6 +500,7 @@ export function normalizeNestData(rawObj: unknown): NestData {
     savingsGoals,
     cards,
     cardBudgets,
+    monthlyCardTotalBudgets,
     plannedExpenses,
   };
 }

@@ -2,6 +2,7 @@ package com.cuentascasa.app.data.backup
 
 import com.cuentascasa.app.data.CardAccount
 import com.cuentascasa.app.data.CardBudget
+import com.cuentascasa.app.data.MonthlyCardTotalBudget
 import com.cuentascasa.app.data.Category
 import com.cuentascasa.app.data.CategoryBudget
 import com.cuentascasa.app.data.CategoryEntity
@@ -41,6 +42,7 @@ data class BackupData(
     val savingsGoals: List<SavingsGoalBackup> = emptyList(),
     val cards: List<CardBackup> = emptyList(),
     val cardBudgets: List<CardBudgetBackup> = emptyList(),
+    val monthlyCardTotalBudgets: List<MonthlyCardTotalBudgetBackup> = emptyList(),
     val plannedExpenses: List<PlannedExpenseBackup> = emptyList(),
 )
 
@@ -129,6 +131,13 @@ data class CardBudgetBackup(
     val limitCents: Long,
 )
 
+/** Serializable mirror of [MonthlyCardTotalBudget]. */
+@Serializable
+data class MonthlyCardTotalBudgetBackup(
+    val yearMonth: String,
+    val limitCents: Long,
+)
+
 /** Serializable mirror of [PlannedExpense]. */
 @Serializable
 data class PlannedExpenseBackup(
@@ -161,6 +170,7 @@ object BackupCodec {
         savingsGoals: List<SavingsGoal> = emptyList(),
         cards: List<CardAccount> = emptyList(),
         cardBudgets: List<CardBudget> = emptyList(),
+        monthlyCardTotalBudgets: List<MonthlyCardTotalBudget> = emptyList(),
         plannedExpenses: List<PlannedExpense> = emptyList(),
     ): BackupData =
         BackupData(
@@ -215,6 +225,9 @@ object BackupCodec {
             },
             cardBudgets = cardBudgets.map {
                 CardBudgetBackup(it.cardId, it.yearMonth, it.limitCents)
+            },
+            monthlyCardTotalBudgets = monthlyCardTotalBudgets.map {
+                MonthlyCardTotalBudgetBackup(it.yearMonth, it.limitCents)
             },
             plannedExpenses = plannedExpenses.map {
                 PlannedExpenseBackup(it.id, it.title, it.estimatedCents, it.categoryId, it.targetDate, it.paymentMethod.name, it.cardId, it.yearMonth)
@@ -336,6 +349,18 @@ object BackupCodec {
         return data.cards.filter { it.monthlyBudgetCents > 0 }.map {
             CardBudget(it.id, defaultYm, it.monthlyBudgetCents)
         }
+    }
+
+    /** Converts validated global monthly card budgets back to entities. */
+    fun toMonthlyCardTotalBudgets(data: BackupData): List<MonthlyCardTotalBudget> {
+        if (data.monthlyCardTotalBudgets.isNotEmpty()) {
+            return data.monthlyCardTotalBudgets.map { MonthlyCardTotalBudget(it.yearMonth, it.limitCents) }
+        }
+        return toCardBudgets(data)
+            .groupBy { it.yearMonth }
+            .mapValues { (_, list) -> list.sumOf { it.limitCents } }
+            .filterValues { it > 0L }
+            .map { (ym, sum) -> MonthlyCardTotalBudget(ym, sum) }
     }
 
     /** Converts validated planned expenses back to entities. */

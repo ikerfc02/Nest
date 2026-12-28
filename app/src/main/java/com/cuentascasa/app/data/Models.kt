@@ -49,6 +49,16 @@ data class CardBudget(
 )
 
 /**
+ * Global monthly card budget for a given [yearMonth].
+ * Individual [CardBudget] limits for that month are adjusted within this total.
+ */
+@Entity(tableName = "monthly_card_total_budgets")
+data class MonthlyCardTotalBudget(
+    @PrimaryKey val yearMonth: String,
+    val limitCents: Long,
+)
+
+/**
  * Built-in catalog of default categories. Used to seed the `categories` table
  * with localized names and default pastel colors, and to migrate v1/v2 backups.
  *

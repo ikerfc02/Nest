@@ -220,6 +220,8 @@ fun PaymentMethodSelector(
 @Composable
 fun CardEditorDialog(
     existing: CardAccount?,
+    showBudgetField: Boolean = true,
+    maxBudgetCents: Long? = null,
     onSave: (CardAccount) -> Unit,
     onDelete: ((CardAccount) -> Unit)? = null,
     onDismiss: () -> Unit,
@@ -232,6 +234,7 @@ fun CardEditorDialog(
     }
     var colorHex by remember(existing) { mutableLongStateOf(existing?.colorHex ?: CategoryPalette[4]) }
     var error by remember { mutableStateOf(false) }
+    var budgetError by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -246,15 +249,29 @@ fun CardEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
-                    value = budgetText,
-                    onValueChange = { budgetText = Money.filterNumericInput(it) },
-                    label = { Text(stringResource(R.string.card_monthly_budget)) },
-                    suffix = { Text("€") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (showBudgetField) {
+                    OutlinedTextField(
+                        value = budgetText,
+                        onValueChange = { budgetText = Money.filterNumericInput(it); budgetError = false },
+                        label = { Text(stringResource(R.string.card_monthly_budget)) },
+                        suffix = { Text("€") },
+                        isError = budgetError,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (maxBudgetCents != null) {
+                        Text(
+                            text = if (budgetError) {
+                                stringResource(R.string.card_exceeds_global, Money.format(maxBudgetCents))
+                            } else {
+                                stringResource(R.string.card_global_available, Money.format(maxBudgetCents))
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (budgetError) AppColors.Salmon else AppColors.Muted,
+                        )
+                    }
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CategoryPalette.forEach { hex ->
                         val selected = hex == colorHex
@@ -270,10 +287,12 @@ fun CardEditorDialog(
         confirmButton = {
             TextButton(onClick = {
                 val trimmed = name.trim()
+                val budgetCents = if (showBudgetField) (Money.parseToCents(budgetText) ?: 0L) else (existing?.monthlyBudgetCents ?: 0L)
                 if (trimmed.isEmpty()) {
                     error = true
+                } else if (showBudgetField && maxBudgetCents != null && budgetCents > maxBudgetCents) {
+                    budgetError = true
                 } else {
-                    val budgetCents = Money.parseToCents(budgetText) ?: 0L
                     onSave(
                         CardAccount(
                             id = existing?.id ?: 0L,

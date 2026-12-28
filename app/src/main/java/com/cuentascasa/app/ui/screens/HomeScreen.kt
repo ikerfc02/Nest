@@ -104,6 +104,7 @@ fun HomeScreen(
     val budgets by viewModel.budgets.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val cardBudgets by viewModel.cardBudgets.collectAsStateWithLifecycle()
+    val monthlyCardTotalBudgets by viewModel.monthlyCardTotalBudgets.collectAsStateWithLifecycle()
     val homeCardOrder by viewModel.homeCardOrder.collectAsStateWithLifecycle()
     val plannedExpenses by viewModel.plannedExpenses.collectAsStateWithLifecycle()
     val recurringRules by viewModel.recurringRules.collectAsStateWithLifecycle()
@@ -139,6 +140,7 @@ fun HomeScreen(
     var adjustingGoalPair by remember { mutableStateOf<Pair<SavingsGoal, Boolean>?>(null) }
     var editingCard by remember { mutableStateOf<CardAccount?>(null) }
     var showNewCardDialog by remember { mutableStateOf(false) }
+    var showGlobalCardBudgetDialog by remember { mutableStateOf(false) }
 
     val monthKey = selectedMonth.toString()
     val monthBudgets = remember(budgets, monthKey) { budgets.filter { it.yearMonth == monthKey } }
@@ -163,7 +165,10 @@ fun HomeScreen(
     val monthCardBudgets = remember(cardBudgets, monthKey) { cardBudgets.filter { it.yearMonth == monthKey } }
     val cardBudgetMap = remember(monthCardBudgets) { monthCardBudgets.associate { it.cardId to it.limitCents } }
     val hasPrevCardBudgets = remember(cardBudgets, prevMonthKey) { cardBudgets.any { it.yearMonth == prevMonthKey } }
-    val totalCardsBudgetCents = monthCardBudgets.sumOf { it.limitCents }
+    val globalCardBudgetCents = remember(monthlyCardTotalBudgets, monthKey) {
+        monthlyCardTotalBudgets.firstOrNull { it.yearMonth == monthKey }?.limitCents ?: 0L
+    }
+    val totalCardsBudgetCents = if (globalCardBudgetCents > 0L) globalCardBudgetCents else monthCardBudgets.sumOf { it.limitCents }
     val monthCashIncomeCents = remember(monthItems) {
         monthItems.filter { it.type == TransactionType.INCOME && it.paymentMethod == com.cuentascasa.app.data.PaymentMethod.CASH }.sumOf { it.amountCents }
     }
@@ -330,8 +335,14 @@ fun HomeScreen(
                             color = AppColors.Muted,
                         )
                     }
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceHigh).padding(10.dp)) {
-                        Text("💳 ${stringResource(R.string.home_cards_label)}", style = MaterialTheme.typography.labelSmall, color = AppColors.Muted)
+                    Column(
+                        Modifier.weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(AppColors.SurfaceHigh)
+                            .clickable { showGlobalCardBudgetDialog = true }
+                            .padding(10.dp),
+                    ) {
+                        Text("💳 ${stringResource(R.string.home_cards_label)} ✎", style = MaterialTheme.typography.labelSmall, color = AppColors.Muted)
                         Text(Money.format(cardsShownCents), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(
                             stringResource(R.string.home_budget_short, Money.format(totalCardsBudgetCents)),
@@ -386,8 +397,13 @@ fun HomeScreen(
                         Text(stringResource(R.string.home_copy_prev_cards), color = AppColors.Purple)
                     }
                 }
-                TextButton(onClick = { showNewCardDialog = true }, modifier = Modifier.align(Alignment.End)) {
-                    Text("+ ${stringResource(R.string.action_add_card)}", color = AppColors.Purple)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { showGlobalCardBudgetDialog = true }) {
+                        Text("✎ ${stringResource(R.string.home_set_global_card_budget)}", color = AppColors.Sage)
+                    }
+                    TextButton(onClick = { showNewCardDialog = true }) {
+                        Text("+ ${stringResource(R.string.action_add_card)}", color = AppColors.Purple)
+                    }
                 }
             }
         }
@@ -742,8 +758,12 @@ fun HomeScreen(
 
     if (showNewCardDialog || editingCard != null) {
         val prefillCard = editingCard?.let { it.copy(monthlyBudgetCents = cardBudgetMap[it.id] ?: 0L) }
+        val otherCardsAssigned = monthCardBudgets.filter { it.cardId != editingCard?.id }.sumOf { it.limitCents }
+        val maxForCard = if (globalCardBudgetCents > 0L) (globalCardBudgetCents - otherCardsAssigned).coerceAtLeast(0L) else null
         CardEditorDialog(
             existing = prefillCard,
+            showBudgetField = true,
+            maxBudgetCents = maxForCard,
             onSave = { card ->
                 viewModel.saveCardWithMonthBudget(card, monthKey, card.monthlyBudgetCents)
                 showNewCardDialog = false
@@ -755,6 +775,48 @@ fun HomeScreen(
             onDismiss = {
                 showNewCardDialog = false
                 editingCard = null
+            },
+        )
+    }
+
+    if (showGlobalCardBudgetDialog) {
+        var globalText by remember(monthKey, globalCardBudgetCents) {
+            mutableStateOf(if (globalCardBudgetCents > 0L) Money.toInputText(globalCardBudgetCents) else "")
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showGlobalCardBudgetDialog = false },
+            title = { Text(stringResource(R.string.card_global_budget_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.card_global_budget_hint), style = MaterialTheme.typography.bodySmall, color = AppColors.Muted)
+                    androidx.compose.material3.OutlinedTextField(
+                        value = globalText,
+                        onValueChange = { globalText = Money.filterNumericInput(it) },
+                        label = { Text(stringResource(R.string.card_monthly_budget)) },
+                        suffix = { Text("€") },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cents = Money.parseToCents(globalText) ?: 0L
+                    viewModel.saveMonthlyCardTotalBudget(monthKey, cents)
+                    showGlobalCardBudgetDialog = false
+                }) { Text(stringResource(R.string.action_save)) }
+            },
+            dismissButton = {
+                Row {
+                    if (globalCardBudgetCents > 0L) {
+                        TextButton(onClick = {
+                            viewModel.saveMonthlyCardTotalBudget(monthKey, 0L)
+                            showGlobalCardBudgetDialog = false
+                        }) { Text(stringResource(R.string.action_delete), color = AppColors.Salmon) }
+                    }
+                    TextButton(onClick = { showGlobalCardBudgetDialog = false }) { Text(stringResource(R.string.action_cancel)) }
+                }
             },
         )
     }

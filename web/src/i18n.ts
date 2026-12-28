@@ -277,6 +277,11 @@ export const T = isSpanish
       homeCardDayStrip: 'Resumen del mes (días y balance)',
       homeCardPending: 'Fijos pendientes',
       homeForecastTotalEstimated: 'Total gastos estimados',
+      cardGlobalBudgetTitle: 'Presupuesto global de tarjetas',
+      cardGlobalBudgetHint: 'Presupuesto total para todas las tarjetas de este mes. Cada tarjeta se ajusta dentro de este límite.',
+      cardGlobalAvailable: (v: string) => `Disponible del presupuesto global: ${v}`,
+      cardExceedsGlobal: (v: string) => `Supera el presupuesto global disponible (${v})`,
+      homeSetGlobalCardBudget: 'Presupuesto tarjetas',
     }
   : {
       navHome: 'Month',
@@ -492,4 +497,9 @@ export const T = isSpanish
       homeCardDayStrip: 'Month overview (days & balance)',
       homeCardPending: 'Pending fixed',
       homeForecastTotalEstimated: 'Total estimated expenses',
+      cardGlobalBudgetTitle: 'Global cards budget',
+      cardGlobalBudgetHint: 'Total budget for all cards this month. Individual card budgets are adjusted within this limit.',
+      cardGlobalAvailable: (v: string) => `Available from global budget: ${v}`,
+      cardExceedsGlobal: (v: string) => `Exceeds available global budget (${v})`,
+      homeSetGlobalCardBudget: 'Cards budget',
     };

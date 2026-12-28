@@ -6,6 +6,7 @@ import com.cuentascasa.app.data.backup.BackupData
 import com.cuentascasa.app.data.backup.BudgetBackup
 import com.cuentascasa.app.data.backup.CardBackup
 import com.cuentascasa.app.data.backup.CardBudgetBackup
+import com.cuentascasa.app.data.backup.MonthlyCardTotalBudgetBackup
 import com.cuentascasa.app.data.backup.CategoryBackup
 import com.cuentascasa.app.data.backup.PlannedExpenseBackup
 import com.cuentascasa.app.data.backup.RecurringBackup
@@ -282,6 +283,12 @@ class CloudSync(context: Context) {
                 "limitCents" to cb.limitCents,
             )
         },
+        "monthlyCardTotalBudgets" to data.monthlyCardTotalBudgets.map { mcb ->
+            mapOf(
+                "yearMonth" to mcb.yearMonth,
+                "limitCents" to mcb.limitCents,
+            )
+        },
         "plannedExpenses" to data.plannedExpenses.map { p ->
             mapOf(
                 "id" to p.id,
@@ -376,6 +383,12 @@ class CloudSync(context: Context) {
                 limitCents = (m["limitCents"] as Number).toLong(),
             )
         }
+        val monthlyCardTotalBudgets = (map["monthlyCardTotalBudgets"] as? List<Map<String, Any?>>).orEmpty().map { m ->
+            MonthlyCardTotalBudgetBackup(
+                yearMonth = m["yearMonth"] as String,
+                limitCents = (m["limitCents"] as Number).toLong(),
+            )
+        }
         val planned = (map["plannedExpenses"] as? List<Map<String, Any?>>).orEmpty().map { m ->
             PlannedExpenseBackup(
                 id = (m["id"] as Number).toLong(),
@@ -398,6 +411,7 @@ class CloudSync(context: Context) {
             savingsGoals = goals,
             cards = cards,
             cardBudgets = cardBudgets,
+            monthlyCardTotalBudgets = monthlyCardTotalBudgets,
             plannedExpenses = planned,
         )
     }

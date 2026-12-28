@@ -19,6 +19,7 @@ class FinanceRepository(private val db: AppDatabase) {
     private val savingsDao = db.savingsDao()
     private val cardDao = db.cardDao()
     private val cardBudgetDao = db.cardBudgetDao()
+    private val monthlyCardTotalBudgetDao = db.monthlyCardTotalBudgetDao()
     private val plannedDao = db.plannedExpenseDao()
 
     /** All categories (built-in and user-created). */
@@ -41,6 +42,9 @@ class FinanceRepository(private val db: AppDatabase) {
 
     /** All monthly budgets for bank cards. */
     val cardBudgets: Flow<List<CardBudget>> = cardBudgetDao.observeAll()
+
+    /** All global monthly card budgets. */
+    val monthlyCardTotalBudgets: Flow<List<MonthlyCardTotalBudget>> = monthlyCardTotalBudgetDao.observeAll()
 
     /** All pending planned expenses. */
     val plannedExpenses: Flow<List<PlannedExpense>> = plannedDao.observeAll()
@@ -133,6 +137,15 @@ class FinanceRepository(private val db: AppDatabase) {
         val cardId = cardDao.upsert(card.copy(monthlyBudgetCents = 0L))
         val effectiveId = if (card.id > 0L) card.id else cardId
         cardBudgetDao.upsert(CardBudget(cardId = effectiveId, yearMonth = yearMonth, limitCents = limitCents))
+    }
+
+    /** Saves or removes the global monthly card budget for [yearMonth]. */
+    suspend fun saveMonthlyCardTotalBudget(yearMonth: String, limitCents: Long) {
+        if (limitCents <= 0L) {
+            monthlyCardTotalBudgetDao.deleteByMonth(yearMonth)
+        } else {
+            monthlyCardTotalBudgetDao.upsert(MonthlyCardTotalBudget(yearMonth = yearMonth, limitCents = limitCents))
+        }
     }
 
     /** Deletes a card budget only for [yearMonth], keeping the card and other months intact. */
@@ -275,6 +288,7 @@ class FinanceRepository(private val db: AppDatabase) {
             savingsGoals = savingsDao.getAll(),
             cards = cardDao.getAll(),
             cardBudgets = cardBudgetDao.getAll(),
+            monthlyCardTotalBudgets = monthlyCardTotalBudgetDao.getAll(),
             plannedExpenses = plannedDao.getAll(),
         )
     }
@@ -294,11 +308,13 @@ class FinanceRepository(private val db: AppDatabase) {
         savingsDao.deleteAll()
         cardDao.deleteAll()
         cardBudgetDao.deleteAll()
+        monthlyCardTotalBudgetDao.deleteAll()
         plannedDao.deleteAll()
         categoryDao.deleteAll()
         categoryDao.insertAll(BackupCodec.toCategories(data))
         cardDao.insertAll(BackupCodec.toCards(data))
         cardBudgetDao.insertAll(BackupCodec.toCardBudgets(data))
+        monthlyCardTotalBudgetDao.insertAll(BackupCodec.toMonthlyCardTotalBudgets(data))
         recurringDao.insertAll(BackupCodec.toRules(data))
         transactionDao.insertAll(BackupCodec.toTransactions(data))
         budgetDao.insertAll(BackupCodec.toBudgets(data))
