@@ -286,6 +286,9 @@ export const T = isSpanish
       homePickCardTitle: 'Selecciona una tarjeta',
       homeNoCardsCreateInSettings: 'No tienes tarjetas creadas. Créala primero desde Ajustes.',
       homeGoToSettings: 'Ir a Ajustes',
+      insufficientBalanceTitle: 'Saldo insuficiente',
+      insufficientBalanceBody: (avail: string, res: string) => `Supera el saldo disponible (disponible: ${avail}, quedaría en: ${res}). ¿Quieres continuar de todas formas?`,
+      continueAnyway: 'Continuar de todas formas',
     }
   : {
       navHome: 'Month',
@@ -510,4 +513,7 @@ export const T = isSpanish
       homePickCardTitle: 'Select a card',
       homeNoCardsCreateInSettings: 'You have no cards created yet. Create one first in Settings.',
       homeGoToSettings: 'Go to Settings',
+      insufficientBalanceTitle: 'Insufficient balance',
+      insufficientBalanceBody: (avail: string, res: string) => `This exceeds your available balance (available: ${avail}, resulting balance: ${res}). Do you want to continue anyway?`,
+      continueAnyway: 'Continue anyway',
     };

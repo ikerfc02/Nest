@@ -460,14 +460,20 @@ function HomeView({
   const cardsBudgetTotal = globalCardBudgetCents > 0 ? globalCardBudgetCents : monthCardBudgets.reduce((s, cb) => s + cb.limitCents, 0);
   const monthCashIncome = monthItems.filter((t) => t.type === 'INCOME' && t.paymentMethod === 'CASH').reduce((s, t) => s + t.amountCents, 0);
   const monthCardIncome = monthItems.filter((t) => t.type === 'INCOME' && (t.paymentMethod ?? 'CARD') === 'CARD').reduce((s, t) => s + t.amountCents, 0);
-  const cardsShown = cardsBudgetTotal > 0 ? cardsBudgetTotal - monthCardExpense : monthCardIncome - monthCardExpense - allocatedEnvelopes;
+  const bankBase = monthCardIncome > 0 ? monthCardIncome : cardsBudgetTotal;
+  const realBankAfterEnvelopes = bankBase - monthCardExpense - allocatedEnvelopes;
+  const cardsShown = realBankAfterEnvelopes < 0
+    ? realBankAfterEnvelopes
+    : cardsBudgetTotal > 0
+      ? cardsBudgetTotal - monthCardExpense
+      : monthCardIncome - monthCardExpense - allocatedEnvelopes;
   const monthCards = data.cards.filter((c) => cardBudgetMap.has(c.id) || cardSpentInMonthCents(c.id, monthItems) > 0);
 
   const masterSpent = hasBudgets ? monthCashExpense : sum.expenseCents;
   const refCents = hasBudgets ? Math.max(1, totalBudget) : Math.max(1, balEnd + sum.expenseCents);
   const remCents = hasBudgets ? totalBudget - monthCashExpense : balEnd;
   const cashShown = hasBudgets ? allocatedEnvelopes - monthCashExpense : monthCashIncome - monthCashExpense;
-  const netWorth = cashShown + cardsShown;
+  const netWorth = realBankAfterEnvelopes < 0 ? realBankAfterEnvelopes - monthCashExpense : cashShown + cardsShown;
   const spentRatio = Math.min(1, Math.max(0, masterSpent / refCents));
   const dayMarker = isCurrent && todayDom ? todayDom / totalDays : selYear < todayYm.year || (selYear === todayYm.year && selMonth < todayYm.month) ? 1 : 0;
   const daysLeft = isCurrent && todayDom ? Math.max(1, totalDays - todayDom + 1) : totalDays;
@@ -1027,6 +1033,9 @@ function HomeView({
           categories={data.categories}
           cards={data.cards}
           budgets={data.budgets}
+          transactions={data.transactions}
+          cardBudgets={data.cardBudgets}
+          monthlyCardTotalBudgets={data.monthlyCardTotalBudgets}
           plannedExpenses={data.plannedExpenses}
           onCreateBudget={(cId, ym, limitCents) => {
             updateData((d) => ({
@@ -1144,10 +1153,14 @@ function HomeView({
         </Modal>
       )}
 
-      {editBudgetCatId != null && (
+      {editBudgetCatId != null && (() => {
+        const otherEnvelopes = budgets.filter((b) => b.categoryId !== editBudgetCatId).reduce((s, b) => s + b.limitCents, 0);
+        const availableBank = bankBase - monthCardExpense - otherEnvelopes;
+        return (
         <BudgetModal
           category={catMap.get(editBudgetCatId)}
           existing={budgets.find((b) => b.categoryId === editBudgetCatId)}
+          availableBankCents={availableBank}
           onSave={(limitCents, rollover) => {
             updateData((d) => {
               const idx = d.budgets.findIndex((b) => b.categoryId === editBudgetCatId && b.yearMonth === monthKey);
@@ -1167,7 +1180,8 @@ function HomeView({
           }}
           onClose={() => setEditBudgetCatId(null)}
         />
-      )}
+        );
+      })()}
     </div>
   );
 }
@@ -1356,6 +1370,9 @@ function MovesView({
           categories={data.categories}
           cards={data.cards}
           budgets={data.budgets}
+          transactions={data.transactions}
+          cardBudgets={data.cardBudgets}
+          monthlyCardTotalBudgets={data.monthlyCardTotalBudgets}
           plannedExpenses={data.plannedExpenses}
           onCreateBudget={(cId, ym, limitCents) => {
             updateData((d) => ({
@@ -2404,6 +2421,9 @@ function TxModal({
   categories,
   cards,
   budgets,
+  transactions,
+  cardBudgets,
+  monthlyCardTotalBudgets,
   plannedExpenses,
   onCreateBudget,
   onSave,
@@ -2414,6 +2434,9 @@ function TxModal({
   categories: CategoryItem[];
   cards: CardAccountItem[];
   budgets?: BudgetItem[];
+  transactions?: TransactionItem[];
+  cardBudgets?: CardBudgetItem[];
+  monthlyCardTotalBudgets?: MonthlyCardTotalBudgetItem[];
   plannedExpenses?: PlannedExpenseItem[];
   onCreateBudget?: (catId: number, ym: string, limitCents: number) => void;
   onSave: (item: TransactionItem) => void;
@@ -2431,6 +2454,7 @@ function TxModal({
   const [plannedExpenseId, setPlannedExpenseId] = useState<number | null>(existing?.plannedExpenseId ?? null);
   const [missingEnvPrompt, setMissingEnvPrompt] = useState(false);
   const [envLimit, setEnvLimit] = useState('');
+  const [overdraftPrompt, setOverdraftPrompt] = useState<{ avail: number; res: number; item: TransactionItem } | null>(null);
 
   const matching = categories.filter((c) => c.type === type);
 
@@ -2520,7 +2544,7 @@ function TxModal({
             setMissingEnvPrompt(true);
             return;
           }
-          onSave({
+          const txItem: TransactionItem = {
             id: cur?.id ?? 0,
             amountCents: cents,
             type,
@@ -2531,11 +2555,64 @@ function TxModal({
             paymentMethod,
             cardId: paymentMethod === 'CARD' ? cardId : null,
             plannedExpenseId: type === 'EXPENSE' ? plannedExpenseId : null,
-          });
+          };
+          if (type === 'EXPENSE') {
+            const monthTxs = (transactions ?? []).filter((t) => {
+              const ym = epochDayYearMonth(t.date);
+              return ym.year === dYm.year && ym.month === dYm.month && t.id !== cur?.id;
+            });
+            let available = 0;
+            if (paymentMethod === 'CASH') {
+              const envLimitCents = (budgets ?? []).find((b) => b.categoryId === catId && b.yearMonth === ymKey)?.limitCents ?? 0;
+              const spentInEnv = monthTxs
+                .filter((t) => t.type === 'EXPENSE' && t.paymentMethod === 'CASH' && t.categoryId === catId)
+                .reduce((s, t) => s + t.amountCents, 0);
+              available = envLimitCents - spentInEnv;
+            } else {
+              const specCardBudget = cardId != null
+                ? ((cardBudgets ?? []).find((cb) => cb.cardId === cardId && cb.yearMonth === ymKey)?.limitCents ?? 0)
+                : 0;
+              const globCardBudget = (monthlyCardTotalBudgets ?? []).find((m) => m.yearMonth === ymKey)?.limitCents ?? 0;
+              const mCardIncome = monthTxs.filter((t) => t.type === 'INCOME' && (t.paymentMethod ?? 'CARD') === 'CARD').reduce((s, t) => s + t.amountCents, 0);
+              const mCardSpent = monthTxs.filter((t) => t.type === 'EXPENSE' && (t.paymentMethod ?? 'CARD') === 'CARD').reduce((s, t) => s + t.amountCents, 0);
+              const envSum = (budgets ?? []).filter((b) => b.yearMonth === ymKey).reduce((s, b) => s + b.limitCents, 0);
+              if (specCardBudget > 0 && cardId != null) {
+                const cSpent = monthTxs.filter((t) => t.type === 'EXPENSE' && (t.paymentMethod ?? 'CARD') === 'CARD' && t.cardId === cardId).reduce((s, t) => s + t.amountCents, 0);
+                available = specCardBudget - cSpent;
+              } else if (globCardBudget > 0) {
+                available = globCardBudget - mCardSpent;
+              } else {
+                available = mCardIncome - mCardSpent - envSum;
+              }
+            }
+            if (cents > available) {
+              setOverdraftPrompt({ avail: available, res: available - cents, item: txItem });
+              return;
+            }
+          }
+          onSave(txItem);
         }}
       >
         {T.save}
       </button>
+      {overdraftPrompt && (
+        <div className="card stack" style={{ border: '1px solid var(--salmon)', gap: 8 }}>
+          <strong style={{ fontSize: 13, color: 'var(--salmon)' }}>{T.insufficientBalanceTitle}</strong>
+          <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+            {T.insufficientBalanceBody(formatMoney(overdraftPrompt.avail), formatMoney(overdraftPrompt.res))}
+          </div>
+          <div className="row-gap">
+            <button
+              className="btn-primary"
+              style={{ flex: 1, background: 'var(--salmon)', color: 'var(--ink)' }}
+              onClick={() => { const it = overdraftPrompt.item; setOverdraftPrompt(null); onSave(it); }}
+            >
+              {T.continueAnyway}
+            </button>
+            <button className="btn-outline" style={{ flex: 1 }} onClick={() => setOverdraftPrompt(null)}>{T.cancel}</button>
+          </div>
+        </div>
+      )}
       {missingEnvPrompt && (
         <div className="card stack" style={{ border: '1px solid var(--salmon)', gap: 8 }}>
           <strong style={{ fontSize: 13, color: 'var(--salmon)' }}>{T.cashNoEnvelopeTitle}</strong>
@@ -2744,22 +2821,25 @@ function FixedModal({
 function BudgetModal({
   category,
   existing,
+  availableBankCents,
   onSave,
   onDelete,
   onClose,
 }: {
   category?: CategoryItem;
   existing?: BudgetItem;
+  availableBankCents: number;
   onSave: (limitCents: number, rollover: boolean) => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
   const [amount, setAmount] = useState(existing ? toInputText(existing.limitCents) : '');
   const [rollover, setRollover] = useState(existing?.rollover ?? false);
+  const [overdraftCents, setOverdraftCents] = useState<number | null>(null);
 
   return (
     <Modal title={category ? categoryLabel(category) : T.category} onClose={onClose}>
-      <input className="input" inputMode="decimal" placeholder={T.limitLabel} value={amount} onChange={(e) => setAmount(filterNumericInput(e.target.value))} />
+      <input className="input" inputMode="decimal" placeholder={T.limitLabel} value={amount} onChange={(e) => { setAmount(filterNumericInput(e.target.value)); setOverdraftCents(null); }} />
       <label className="row-between" style={{ fontSize: 13 }}>
         <div>
           <div style={{ fontWeight: 700 }}>{T.rolloverLabel}</div>
@@ -2772,11 +2852,33 @@ function BudgetModal({
         onClick={() => {
           const cents = parseToCents(amount);
           if (!cents) return;
+          if (cents > availableBankCents) {
+            setOverdraftCents(cents);
+            return;
+          }
           onSave(cents, rollover);
         }}
       >
         {T.save}
       </button>
+      {overdraftCents != null && (
+        <div className="card stack" style={{ border: '1px solid var(--salmon)', gap: 8 }}>
+          <strong style={{ fontSize: 13, color: 'var(--salmon)' }}>{T.insufficientBalanceTitle}</strong>
+          <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+            {T.insufficientBalanceBody(formatMoney(availableBankCents), formatMoney(availableBankCents - overdraftCents))}
+          </div>
+          <div className="row-gap">
+            <button
+              className="btn-primary"
+              style={{ flex: 1, background: 'var(--salmon)', color: 'var(--ink)' }}
+              onClick={() => { const c = overdraftCents; setOverdraftCents(null); onSave(c, rollover); }}
+            >
+              {T.continueAnyway}
+            </button>
+            <button className="btn-outline" style={{ flex: 1 }} onClick={() => setOverdraftCents(null)}>{T.cancel}</button>
+          </div>
+        </div>
+      )}
       {existing && <button className="btn-outline" style={{ color: 'var(--salmon)' }} onClick={onDelete}>{T.delete}</button>}
       <button className="btn-outline" onClick={onClose}>{T.cancel}</button>
     </Modal>

@@ -1,6 +1,6 @@
 {
     "apkUrl":  "https://raw.githubusercontent.com/ikerfc02/Nest/main/releases/Nest.apk",
-    "versionCode":  19,
-    "versionName":  "0.2.17",
-    "notes":  "v0.2.17: presupuesto global de tarjetas por mes y reparto por tarjeta"
+    "versionCode":  20,
+    "versionName":  "0.2.18",
+    "notes":  "v0.2.18: seleccionar tarjetas ya creadas para el presupuesto mensual"
 }

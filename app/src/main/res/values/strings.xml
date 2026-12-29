@@ -334,4 +334,7 @@
     <string name="home_pick_card_title">Select a card</string>
     <string name="home_no_cards_create_in_settings">You have no cards created yet. Create one first in Settings.</string>
     <string name="home_go_to_settings">Go to Settings</string>
+    <string name="insufficient_balance_title">Insufficient balance</string>
+    <string name="insufficient_balance_body">This exceeds your available balance (available: %1$s, resulting balance: %2$s). Do you want to continue anyway?</string>
+    <string name="action_continue_anyway">Continue anyway</string>
 </resources>

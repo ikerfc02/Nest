@@ -385,7 +385,10 @@ private fun TransactionRow(
 fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone: () -> Unit) {
     val context = LocalContext.current
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val allTransactions by viewModel.allTransactions.collectAsStateWithLifecycle()
     val cards by viewModel.cards.collectAsStateWithLifecycle()
+    val cardBudgets by viewModel.cardBudgets.collectAsStateWithLifecycle()
+    val monthlyCardTotalBudgets by viewModel.monthlyCardTotalBudgets.collectAsStateWithLifecycle()
     val budgets by viewModel.budgets.collectAsStateWithLifecycle()
     val plannedExpenses by viewModel.plannedExpenses.collectAsStateWithLifecycle()
     val form = remember { EntryFormState() }
@@ -398,6 +401,30 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
     var showError by remember { mutableStateOf(false) }
     var showMissingEnvelopeDialog by remember { mutableStateOf(false) }
     var newEnvelopeLimitText by remember { mutableStateOf("") }
+    var overdraftConfirm by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+
+    fun performSave(cents: Long) {
+        val oldPath = existing?.receiptPath
+        if (oldPath != null && oldPath != receiptPath) {
+            ReceiptStorage.delete(oldPath)
+        }
+        viewModel.saveTransaction(
+            TransactionEntity(
+                id = existing?.id ?: 0L,
+                amountCents = cents,
+                type = form.type,
+                categoryId = form.categoryId,
+                date = form.date.toEpochDay(),
+                note = form.note.trim(),
+                recurringId = existing?.recurringId,
+                receiptPath = receiptPath,
+                paymentMethod = paymentMethod,
+                cardId = if (paymentMethod == PaymentMethod.CARD) cardId else null,
+                plannedExpenseId = if (form.type == TransactionType.EXPENSE) plannedExpenseId else null,
+            ),
+        )
+        onDone()
+    }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -547,30 +574,70 @@ fun TransactionEditScreen(viewModel: MainViewModel, transactionId: Long?, onDone
                         showMissingEnvelopeDialog = true
                         return@Button
                     }
-                    val oldPath = existing?.receiptPath
-                    if (oldPath != null && oldPath != receiptPath) {
-                        ReceiptStorage.delete(oldPath)
+                    if (form.type == TransactionType.EXPENSE) {
+                        val ymObj = YearMonth.from(form.date)
+                        val monthTxs = allTransactions.filter {
+                            YearMonth.from(it.localDate) == ymObj && it.id != existing?.id
+                        }
+                        val availableCents = if (paymentMethod == PaymentMethod.CASH) {
+                            val envLimit = budgets.firstOrNull { it.categoryId == form.categoryId && it.yearMonth == txYm }?.limitCents ?: 0L
+                            val spentInEnv = monthTxs.filter {
+                                it.type == TransactionType.EXPENSE && it.paymentMethod == PaymentMethod.CASH && it.categoryId == form.categoryId
+                            }.sumOf { it.amountCents }
+                            envLimit - spentInEnv
+                        } else {
+                            val specificCardBudget = cardId?.let { cid ->
+                                cardBudgets.firstOrNull { it.cardId == cid && it.yearMonth == txYm }?.limitCents
+                            } ?: 0L
+                            val globalCardBudget = monthlyCardTotalBudgets.firstOrNull { it.yearMonth == txYm }?.limitCents ?: 0L
+                            val monthCardIncome = monthTxs.filter { it.type == TransactionType.INCOME && it.paymentMethod == PaymentMethod.CARD }.sumOf { it.amountCents }
+                            val monthCardSpent = monthTxs.filter { it.type == TransactionType.EXPENSE && it.paymentMethod == PaymentMethod.CARD }.sumOf { it.amountCents }
+                            val envSum = budgets.filter { it.yearMonth == txYm }.sumOf { it.limitCents }
+                            when {
+                                specificCardBudget > 0L && cardId != null -> {
+                                    val cSpent = monthTxs.filter { it.type == TransactionType.EXPENSE && it.paymentMethod == PaymentMethod.CARD && it.cardId == cardId }.sumOf { it.amountCents }
+                                    specificCardBudget - cSpent
+                                }
+                                globalCardBudget > 0L -> globalCardBudget - monthCardSpent
+                                else -> monthCardIncome - monthCardSpent - envSum
+                            }
+                        }
+                        if (cents > availableCents) {
+                            overdraftConfirm = availableCents to (availableCents - cents)
+                            return@Button
+                        }
                     }
-                    viewModel.saveTransaction(
-                        TransactionEntity(
-                            id = existing?.id ?: 0L,
-                            amountCents = cents,
-                            type = form.type,
-                            categoryId = form.categoryId,
-                            date = form.date.toEpochDay(),
-                            note = form.note.trim(),
-                            recurringId = existing?.recurringId,
-                            receiptPath = receiptPath,
-                            paymentMethod = paymentMethod,
-                            cardId = if (paymentMethod == PaymentMethod.CARD) cardId else null,
-                            plannedExpenseId = if (form.type == TransactionType.EXPENSE) plannedExpenseId else null,
-                        ),
-                    )
-                    onDone()
+                    performSave(cents)
                 }
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text(stringResource(R.string.action_save)) }
+
+        overdraftConfirm?.let { (availCents, resultingCents) ->
+            AlertDialog(
+                onDismissRequest = { overdraftConfirm = null },
+                title = { Text(stringResource(R.string.insufficient_balance_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.insufficient_balance_body,
+                            Money.format(availCents),
+                            Money.format(resultingCents),
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val cents = Money.parseToCents(form.amountText) ?: return@TextButton
+                        overdraftConfirm = null
+                        performSave(cents)
+                    }) { Text(stringResource(R.string.action_continue_anyway), color = AppColors.Salmon) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { overdraftConfirm = null }) { Text(stringResource(R.string.action_cancel)) }
+                },
+            )
+        }
 
         existing?.let { current ->
             OutlinedButton(

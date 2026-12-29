@@ -334,4 +334,7 @@
     <string name="home_pick_card_title">Selecciona una tarjeta</string>
     <string name="home_no_cards_create_in_settings">No tienes tarjetas creadas. Créala primero desde Ajustes.</string>
     <string name="home_go_to_settings">Ir a Ajustes</string>
+    <string name="insufficient_balance_title">Saldo insuficiente</string>
+    <string name="insufficient_balance_body">Supera el saldo disponible (disponible: %1$s, quedaría en: %2$s). ¿Quieres continuar de todas formas?</string>
+    <string name="action_continue_anyway">Continuar de todas formas</string>
 </resources>

@@ -175,7 +175,11 @@ fun HomeScreen(
     val monthCardIncomeCents = remember(monthItems) {
         monthItems.filter { it.type == TransactionType.INCOME && it.paymentMethod == com.cuentascasa.app.data.PaymentMethod.CARD }.sumOf { it.amountCents }
     }
-    val cardsShownCents = if (totalCardsBudgetCents > 0L) {
+    val bankBaseCents = if (monthCardIncomeCents > 0L) monthCardIncomeCents else totalCardsBudgetCents
+    val realBankAfterEnvelopesCents = bankBaseCents - monthCardExpenseCents - allocatedCashEnvelopesCents
+    val cardsShownCents = if (realBankAfterEnvelopesCents < 0L) {
+        realBankAfterEnvelopesCents
+    } else if (totalCardsBudgetCents > 0L) {
         totalCardsBudgetCents - monthCardExpenseCents
     } else {
         monthCardIncomeCents - monthCardExpenseCents - allocatedCashEnvelopesCents
@@ -189,7 +193,11 @@ fun HomeScreen(
     val referenceCents = if (hasBudgets) totalBudgetCents.coerceAtLeast(1L) else (balanceAtEndOfSelected + summary.expenseCents).coerceAtLeast(1L)
     val remainingCents = if (hasBudgets) totalBudgetCents - monthCashExpenseCents else balanceAtEndOfSelected
     val cashShownCents = if (hasBudgets) allocatedCashEnvelopesCents - monthCashExpenseCents else monthCashIncomeCents - monthCashExpenseCents
-    val netWorthCents = cashShownCents + cardsShownCents
+    val netWorthCents = if (realBankAfterEnvelopesCents < 0L) {
+        realBankAfterEnvelopesCents - monthCashExpenseCents
+    } else {
+        cashShownCents + cardsShownCents
+    }
     val spentRatio = (masterSpentCents.toFloat() / referenceCents).coerceIn(0f, 1f)
     val dayMarker = when {
         isCurrentMonth -> today.dayOfMonth.toFloat() / daysInMonth
@@ -920,9 +928,12 @@ fun HomeScreen(
         val cat = catMap[catId]
         if (cat != null) {
             val existingBudget = monthBudgets.firstOrNull { it.categoryId == catId }
+            val otherEnvelopesCents = monthBudgets.filter { it.categoryId != catId }.sumOf { it.limitCents }
+            val availableBankForEnvelope = bankBaseCents - monthCardExpenseCents - otherEnvelopesCents
             BudgetEditDialog(
                 category = cat,
                 existingBudget = existingBudget,
+                availableBankCents = availableBankForEnvelope,
                 onSave = { cents, rollover ->
                     viewModel.saveBudget(catId, cents, rollover, monthKey)
                     editingBudgetCategoryId = null
@@ -1211,6 +1222,7 @@ private fun CategoryPickerDialog(
 private fun BudgetEditDialog(
     category: CategoryEntity,
     existingBudget: CategoryBudget?,
+    availableBankCents: Long,
     onSave: (limitCents: Long, rollover: Boolean) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
@@ -1218,6 +1230,33 @@ private fun BudgetEditDialog(
     var text by remember(category.id) { mutableStateOf(existingBudget?.let { Money.toInputText(it.limitCents) } ?: "") }
     var rollover by remember(category.id) { mutableStateOf(existingBudget?.rollover ?: false) }
     var error by remember { mutableStateOf(false) }
+    var pendingOverdraft by remember { mutableStateOf<Pair<Long, Boolean>?>(null) }
+
+    pendingOverdraft?.let { (cents, roll) ->
+        AlertDialog(
+            onDismissRequest = { pendingOverdraft = null },
+            title = { Text(stringResource(R.string.insufficient_balance_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.insufficient_balance_body,
+                        Money.format(availableBankCents),
+                        Money.format(availableBankCents - cents),
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { pendingOverdraft = null; onSave(cents, roll) }) {
+                    Text(stringResource(R.string.action_continue_anyway), color = AppColors.Salmon)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingOverdraft = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1252,6 +1291,8 @@ private fun BudgetEditDialog(
                 val cents = Money.parseToCents(text)
                 if (cents == null) {
                     error = true
+                } else if (cents > availableBankCents) {
+                    pendingOverdraft = cents to rollover
                 } else {
                     onSave(cents, rollover)
                 }
